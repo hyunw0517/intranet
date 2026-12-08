@@ -257,6 +257,34 @@ test('api-docs: 설정이 없으면 건너뛴다', () => {
   assert.match(apiDocs.run(c).notes[0], /apiDocs 설정 없음/);
 });
 
+// ── 대상을 하나도 못 찾았을 때 (경로·파일 이름 규칙이 바뀌면 조용히 통과하던 구멍) ──
+
+test('route-guards·api-docs: 컨트롤러가 없으면 기본은 건너뛰고, required면 오류', () => {
+  const c = ctx(makeRepo({}));
+  assert.deepEqual(routeGuards.run(c).errors, []);
+  assert.deepEqual(apiDocs.run(c).errors, []);
+
+  c.config.routeGuards.required = true;
+  c.config.apiDocs.required = true;
+  assert.match(routeGuards.run(c).errors[0], /backend\/src에서 \*\.controller\.ts 파일을 하나도 찾지 못했다 \(routeGuards\.required\)/);
+  assert.match(apiDocs.run(c).errors[0], /\(apiDocs\.required\)/);
+});
+
+test('route-guards·api-docs: 컨트롤러 파일은 있는데 라우트를 하나도 못 읽으면 오류 (파서가 형식을 못 읽는 것)', () => {
+  // 파서가 모르는 형식을 흉내 낸다: HTTP 데코레이터 이름을 바꿔 라우트로 인식되지 않게
+  const root = makeRepo({ 'backend/src/boards/posts.controller.ts': `@Controller('posts')\nexport class PostsController {\n  @HttpGet()\n  list() {}\n}\n` });
+  const c = ctx(root);
+  assert.match(routeGuards.run(c).errors.at(-1), /컨트롤러 1개에서 라우트를 하나도 읽지 못했다/);
+  assert.match(apiDocs.run(c).errors.at(-1), /컨트롤러 1개에서 라우트를 하나도 읽지 못했다/);
+});
+
+test('import-boundaries: required면 소스가 없을 때 오류', () => {
+  const config = structuredClone(EXAMPLE);
+  config.boundaries[0].required = true;
+  const r = importBoundaries.run(ctx(makeRepo({}, { config })));
+  assert.match(r.errors[0], /backend\/src에서 소스 파일을 하나도 찾지 못했다 \(boundaries\.required\)/);
+});
+
 // ── rules-registry ────────────────────────────────────────────
 
 const RULES = [

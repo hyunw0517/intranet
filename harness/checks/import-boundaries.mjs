@@ -6,7 +6,7 @@
 // requireClassified: true면 모든 모듈이 규칙 또는 unrestricted([{ module, reason }])에 있어야 한다 (R-ARCH-02).
 import fs from 'node:fs';
 import path from 'node:path';
-import { rel, result, toPosix, walk } from '../lib/util.mjs';
+import { missingFilesMessage, rel, result, toPosix, walk } from '../lib/util.mjs';
 
 const IMPORT =
   /(?:import|export)\s[^'";]*?from\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|require\s*\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;
@@ -65,7 +65,8 @@ export default {
       const ignore = cfg.ignoreSuffixes ?? [];
       const files = walk(srcAbs, (f) => /\.(ts|tsx|mts|js|mjs)$/.test(f) && !f.endsWith('.d.ts') && !ignore.some((s) => f.endsWith(s)));
       if (files.length === 0) {
-        out.notes.push(`${cfg.srcRoot}: 소스 없음 — 건너뜀`);
+        if (cfg.required) out.errors.push(missingFilesMessage('boundaries', cfg));
+        else out.notes.push(`${cfg.srcRoot}: 소스 없음 — 건너뜀`);
         continue;
       }
       // [R-ARCH-02] requireClassified: srcRoot 바로 아래 모든 모듈이 규칙(from/to) 또는 unrestricted에 있어야 한다.

@@ -1,5 +1,5 @@
 {
-  "$comment": "인트라넷 하네스 설정. 템플릿 harness-starter v0.3에서 가져옴, v0.4 내용 반영(harness/CHANGELOG.md). 규칙 대장은 rules.json, 설계는 docs/harness.md.",
+  "$comment": "인트라넷 하네스 설정. 템플릿 harness-starter v0.3에서 가져옴, v0.5까지 반영(harness/CHANGELOG.md). 규칙 대장은 rules.json, 설계는 docs/harness.md.",
   "packages": [
     "backend",
     "frontend"
@@ -79,6 +79,7 @@
         ".e2e-spec.ts"
       ],
       "requireClassified": true,
+      "required": true,
       "unrestricted": [
         {
           "module": "generated",
@@ -172,6 +173,7 @@
   "routeGuards": {
     "srcRoot": "backend/src",
     "fileSuffix": ".controller.ts",
+    "required": true,
     "authDecorators": [
       "Roles",
       "RequireAdmin",
@@ -219,7 +221,8 @@
   "apiDocs": {
     "$comment": "[R-DOC-04] Swagger 문서 누락 검사 (harness/checks/api-docs.mjs, docs/api.md 3.3)",
     "srcRoot": "backend/src",
-    "fileSuffix": ".controller.ts"
+    "fileSuffix": ".controller.ts",
+    "required": true
   },
   "commentStyle": {
     "$comment": "[R-DOC-05] 코드 주석에 결정 이력·문서 장 번호를 쓰지 않는다 (harness/checks/comment-style.mjs). 예시 날짜는 정상이라 날짜 단독은 잡지 않는다",

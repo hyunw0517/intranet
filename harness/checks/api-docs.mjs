@@ -6,7 +6,7 @@
 // 규칙 상세는 docs/api.md 3.3.
 import fs from 'node:fs';
 import path from 'node:path';
-import { rel, result, walk } from '../lib/util.mjs';
+import { missingFilesMessage, noRoutesMessage, rel, result, walk } from '../lib/util.mjs';
 import { parseController } from './route-guards.mjs';
 
 export default {
@@ -21,7 +21,8 @@ export default {
     }
     const files = walk(path.join(root, cfg.srcRoot), (f) => f.endsWith(cfg.fileSuffix ?? '.controller.ts'));
     if (files.length === 0) {
-      out.notes.push(`${cfg.srcRoot}에 컨트롤러가 아직 없다 — 건너뜀`);
+      if (cfg.required) out.errors.push(missingFilesMessage('apiDocs', cfg));
+      else out.notes.push(`${cfg.srcRoot}에 컨트롤러가 아직 없다 — 건너뜀`);
       return out;
     }
 
@@ -53,6 +54,7 @@ export default {
         }
       }
     }
+    if (total === 0) out.errors.push(noRoutesMessage(files.length));
     out.notes.push(`컨트롤러 ${taggedChecked.size}개 · 라우트 ${total}개 확인 · 문서 제외 ${excluded}개`);
     return out;
   },

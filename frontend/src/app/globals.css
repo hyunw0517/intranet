@@ -122,6 +122,27 @@
   --sidebar-ring: #91a7eb;
 }
 
+/*
+ * 관리자 화면 사이드바: 직원 화면과 한눈에 구분되도록 진한 남색으로 바꾼다.
+ * 모바일 사이드바는 body에 portal로 그려져 셸 안에 있지 않으므로 html:has()로 잡는다.
+ */
+html:has([data-shell="admin"]) [data-slot="sidebar"] {
+  --sidebar: #1e2433;
+  --sidebar-foreground: #e4e7ee;
+  --sidebar-accent: #2c3448;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #2c3448;
+  --sidebar-primary: #91a7eb;
+  --sidebar-primary-foreground: #111318;
+  --muted-foreground: #9aa3b8;
+}
+.dark:has([data-shell="admin"]) [data-slot="sidebar"] {
+  --sidebar: #1a2133;
+  --sidebar-accent: #273049;
+  --sidebar-border: #2a3245;
+  --muted-foreground: #a1a1aa;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

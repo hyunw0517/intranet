@@ -191,9 +191,9 @@ useMutation({ mutationFn: updateUser, onSuccess: () => qc.invalidateQueries({ qu
 
 | 파일 | 종류 | 역할 |
 |---|---|---|
-| `app-shell.tsx` | Server | 사이드바 + 헤더 + 본문 틀. 쿠키 `sidebar_state`로 첫 렌더부터 접힘 상태 반영 |
+| `app-shell.tsx` | Server | 사이드바 + 헤더 + 본문 틀. 쿠키 `sidebar_state`로 첫 렌더부터 접힘 상태 반영. 최상위 요소에 `data-shell="main"\|"admin"` |
 | `app-sidebar.tsx` | Client | 메뉴 렌더링, 활성 표시, 모바일에서 메뉴 클릭 시 Sheet 닫기, 직원 ↔ 관리자 이동 |
-| `app-header.tsx` | Client | 사이드바 토글 버튼, 현재 메뉴 제목, 테마 토글 |
+| `app-header.tsx` | Client | 사이드바 토글 버튼, 현재 메뉴 제목, 관리자 화면이면 "관리자 모드" 배지, 테마 토글 |
 | `nav-items.ts` | - | 메뉴 정의 (`mainNav`, `adminNav`). **실제로 구현된 페이지만 등록** |
 | `is-active-path.ts` | - | 활성 메뉴 판단 (`/`·`/admin`은 정확히 일치, 나머지는 하위 경로 포함) |
 | `theme-toggle.tsx` | Client | Light / Dark / System 선택 |
@@ -201,6 +201,7 @@ useMutation({ mutationFn: updateUser, onSuccess: () => qc.invalidateQueries({ qu
 
 - **반응형**: shadcn `Sidebar`가 `useIsMobile()`(768px 미만)로 판단해, PC에서는 고정 사이드바(아이콘으로 접힘)를, 모바일에서는 Sheet(서랍)를 보여준다.
 - **메뉴 추가 방법**: 페이지를 만든 뒤 `nav-items.ts`에 `{ title, href, icon }`을 추가한다.
+- **직원 / 관리자 화면 구분**: 두 화면이 같은 셸을 써서 메뉴 말고는 똑같았기 때문에, 관리자 쪽만 바꿨다. 사이드바는 진한 남색이고 헤더 제목 옆에 "관리자 모드" 배지를 단다. 색은 컴포넌트를 고치지 않고 `globals.css`에서 사이드바 토큰(`--sidebar*`)만 다시 정한다. 선택자는 `html:has([data-shell="admin"]) [data-slot="sidebar"]`다. 모바일 사이드바는 Sheet가 body에 portal로 그려 셸 바깥에 있기 때문에, 셸 조상 선택자 대신 `html:has()`로 잡는다. 다크 테마에서는 원래 사이드바도 어두워서, 남색이 조금 더 도는 값을 따로 둔다.
 
 ## 9. 설계 포인트
 1. **왜 NestJS를 직접 호출하지 않고 `/api` 프록시를 거치나?**

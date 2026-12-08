@@ -18,7 +18,7 @@ export async function AppShell({ variant, children, extraNav }: AppShellProps) {
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
 
   return (
-    <SidebarProvider defaultOpen={defaultOpen}>
+    <SidebarProvider defaultOpen={defaultOpen} data-shell={variant}>
       <AppSidebar variant={variant} extraNav={extraNav} />
       <SidebarInset>
         <AppHeader variant={variant} />

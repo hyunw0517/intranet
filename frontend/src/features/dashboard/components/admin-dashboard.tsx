@@ -72,7 +72,8 @@ function ProjectStatCards() {
           {data && <MonthlyAmountChart data={data.monthlyExpenses} label="지출" emptyMessage="최근 12개월 동안 등록한 지출이 없습니다." />}
         </CardState>
       </DashboardCard>
-      <DashboardCard title="거래처별 매출 순위" href="/admin/projects">
+      {/* 월별 카드와 달리 기간 합계라서 기간을 제목에 밝힌다 */}
+      <DashboardCard title="거래처별 매출 순위 (최근 12개월)" href="/admin/projects">
         <CardState isLoading={isLoading} error={error} onRetry={() => void refetch()}>
           {data && <TopClientsChart data={data.topClients} />}
         </CardState>

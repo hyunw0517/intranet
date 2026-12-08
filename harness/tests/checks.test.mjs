@@ -299,6 +299,32 @@ test('doc-links: 깨진 상대 링크만 잡고, 외부 링크·앵커·코드 �
   assert.match(r.errors[0], /AGENTS\.md:1 깨진 링크 → docs\/none\.md/);
 });
 
+test('doc-links: 꺾쇠로 감싼 대상은 괄호를 포함한 경로로 읽는다', () => {
+  const root = makeRepo({
+    'AGENTS.md': '[ok](<app/(main)/layout.tsx>) [bad](<app/(main)/none.tsx>)\n',
+    'app/(main)/layout.tsx': '',
+  });
+  const r = docLinks.run(ctx(root));
+  assert.equal(r.errors.length, 1);
+  assert.match(r.errors[0], /깨진 링크 → app\/\(main\)\/none\.tsx/);
+});
+
+test('doc-links: 꺾쇠 안의 이스케이프한 > 를 경로로 읽는다', () => {
+  // Windows는 파일 이름에 > 를 못 쓰므로 깨진 링크 메시지로 경로를 끝까지 읽었는지만 본다.
+  const root = makeRepo({ 'AGENTS.md': '[bad](<c\\>d.md>)\n' });
+  const r = docLinks.run(ctx(root));
+  assert.equal(r.errors.length, 1);
+  assert.match(r.errors[0], /깨진 링크 → c>d\.md/);
+});
+
+test('doc-links: 잘못된 퍼센트 인코딩은 검사를 멈추지 않고 오류로 보고한다', () => {
+  const root = makeRepo({ 'AGENTS.md': '[bad](docs/%E0%A4%A.md) [none](docs/none.md)\n' });
+  const r = docLinks.run(ctx(root));
+  assert.equal(r.errors.length, 2);
+  assert.match(r.errors[0], /잘못된 퍼센트 인코딩 → docs\/%E0%A4%A\.md/);
+  assert.match(r.errors[1], /깨진 링크 → docs\/none\.md/);
+});
+
 test('doc-paths: 없는 경로는 오류, (예정)은 경고, 패턴·코드 블록은 무시', () => {
   const root = makeRepo({
     'AGENTS.md': [

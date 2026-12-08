@@ -52,7 +52,7 @@ EC2
   - 순서: 첫 배포(1주차)는 지금 로컬 스크립트로 단계를 직접 해 보고, 워크플로는 2주차에 만든다(Claude 제안). `scripts/build-*.ps1`은 로컬에서 이미지를 시험할 때 쓰도록 남긴다.
   - 확인할 것: Actions가 처음 만든 GHCR 패키지는 비공개일 수 있어 공개로 바꿔야 서버가 로그인 없이 pull한다. ARM 러너가 공개 저장소에서 무료인지 적용 전에 확인한다.
 - GHCR을 고른 이유: 공개 이미지는 저장·전송이 무료이고 서버에서 로그인 없이 pull한다(ECR은 GB당 과금, 크레딧 만료 후에도 계속). 저장소가 이미 공개라 새로 드러나는 코드는 없다. 대신 **이미지에 비밀값을 넣지 않는다**(`.dockerignore`에 `.env`·`uploads`, 빌드 인자로 비밀값 금지).
-- 빌드 방법·Dockerfile 구조·막혔을 때 볼 표는 [docs/backend/docker.md](../backend/docker.md).
+- 빌드 방법·Dockerfile 구조·막혔을 때 볼 표는 [docs/backend/docker.md](../backend/docker.md). 매 배포 때 따라 하는 순서는 [docs/deploy.md](../deploy.md).
 - 버전은 `main`의 태그(`v1.0.0` 등)로 표시하고 이미지 태그도 같게 붙인다. 되돌리기는 compose의 이미지 태그를 이전 버전으로 바꿔 다시 `up`. `release/` 브랜치는 두지 않는다(혼자 개발).
 - EC2 서버 OS는 **Ubuntu Server LTS(arm64)**, 이미지 베이스는 공식 `node` 이미지의 Debian slim(배포판 코드명까지 태그 고정). 컨테이너는 서버 커널만 빌려 쓰므로 둘이 달라도 되고, 맞춰야 하는 것은 CPU 아키텍처(arm64)뿐이다. alpine(musl)은 `bcrypt`·`sharp` 네이티브 모듈 때문에 쓰지 않는다. `prisma` CLI는 마이그레이션 컨테이너가 같은 이미지로 `migrate deploy`를 실행하도록 dependencies에 둔다(2026-11-24).
 - 로컬 PC가 x86이라 로컬 arm64 빌드는 에뮬레이션(QEMU)으로 느리다. 이 문제는 위의 GitHub Actions ARM 러너로 해결한다(11/25).

@@ -1,0 +1,67 @@
+# 배포 루틴
+
+새 버전을 올릴 때 위에서부터 따라 한다.
+
+## 1. 검증하고 main에 합치기 (PC)
+
+```powershell
+# backend
+npm run typecheck; npm test; npm run test:e2e
+# frontend
+npm run typecheck; npm run lint:check
+```
+
+- 통과하면 작업 브랜치를 `main`에 merge하고 push한다.
+- 새 환경변수가 생겼으면 메모해 둔다. 서버에서 먼저 넣어야 한다.
+
+## 2. 태그 달고 이미지 올리기 (PC)
+
+```powershell
+git tag v1.1.0
+git push origin v1.1.0
+
+git status   # 바뀐 파일이 없어야 한다. 스크립트는 지금 폴더의 파일로 빌드한다
+
+.\scripts\build-backend.ps1 v1.1.0 -Push
+.\scripts\build-frontend.ps1 v1.1.0 -Push   # 프론트가 바뀌었을 때만
+```
+
+## 3. 서버에 반영
+
+1. 새 환경변수가 있으면 `env/intranet.backend.env`에 넣는다.
+2. `docker-compose.prod.yaml`의 이미지 태그를 새 버전으로 바꾼다. 백엔드는 `intranet-migrate`와 `intranet-backend` 두 군데다.
+3. 실행한다.
+
+```bash
+docker compose -f docker-compose.prod.yaml pull
+docker compose -f docker-compose.prod.yaml up -d
+docker compose -f docker-compose.prod.yaml exec nginx nginx -s reload
+```
+
+DB 마이그레이션은 백엔드보다 먼저 자동으로 실행된다.
+
+## 4. 확인
+
+```bash
+docker compose -f docker-compose.prod.yaml ps
+docker compose -f docker-compose.prod.yaml logs --tail 100 intranet-backend
+```
+
+- 컨테이너가 모두 `healthy`인지 본다.
+- 브라우저에서 로그인, 파일 업로드·다운로드, 이번에 바꾼 기능을 눌러 본다.
+
+## 5. 문제가 생기면
+
+이미지 태그를 이전 버전으로 돌리고 3번의 명령을 다시 실행한다.
+DB 마이그레이션은 자동으로 되돌아가지 않는다. DB가 바뀐 배포였다면 RDS 백업을 확인한다.
+
+## 버전 기록
+
+| 버전 | 배포할 때 주의할 점 |
+|---|---|
+| v1.0.0 | 첫 배포 |
+| v1.1.0 | S3 사용. 서버 env에 `S3_BUCKET` 추가, EC2에 IAM 역할 연결 |
+
+---
+
+처음 서버를 만들 때 할 일은 `docs/design/need_list.md`(비공개), 배포 구조를 이렇게 정한 이유는 [design/deploy.md](design/deploy.md)에 있다.

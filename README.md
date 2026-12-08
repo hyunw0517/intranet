@@ -23,7 +23,7 @@ PHP 백엔드 개발 경험을 바탕으로 **TypeScript 풀스택**(NestJS · N
 
 - **설명할 수 있는 구조**: 모듈 경계, 의존 방향, 권한 검사 위치를 문서로 남기고 그대로 구현
 - **실제로 동작하는 기능**: 동시 요청(중복 예약, 동시 승인)을 e2e 테스트로 확인
-- **배포 가능한 결과물**: 기존 SNS 프로젝트와 같은 EC2 서버에 함께 운영 (작업 예정)
+- **배포 가능한 결과물**: AWS EC2 + RDS에 Docker Compose로 운영 (작업 예정)
 
 | 항목 | 내용 |
 |---|---|
@@ -89,18 +89,15 @@ flowchart LR
         N -->|/api| B[intranet-backend<br/>NestJS :3100]
         N -->|/api/socket.io<br/>WebSocket| B
         F -->|/api rewrite| B
-        B --> P[(PostgreSQL 18<br/>intranet)]
-
-        N -.->|sns 도메인| S[SNS frontend / backend]
-        S -.-> P17[(PostgreSQL 17<br/>sns)]
     end
 
+    B -->|5432| P[(AWS RDS<br/>PostgreSQL 18 · intranet)]
     B -->|첨부 · 이미지| S3[(AWS S3)]
 ```
 
-- 외부에는 Nginx(80/443)만 노출하고, 애플리케이션과 DB는 Docker 내부 네트워크로만 접근합니다. 보안 그룹은 22 / 80 / 443만 엽니다.
+- 외부에는 Nginx(80/443)만 노출하고, 애플리케이션은 Docker 내부 네트워크로만 접근합니다. 보안 그룹은 22 / 80 / 443만 엽니다.
 - Frontend와 Backend는 **별도 컨테이너**로 운영해 빌드 · 재배포 · 로그 · 장애 범위를 분리했습니다.
-- 기존 SNS 프로젝트와 같은 서버를 쓰고, DB는 아래처럼 별도 `infra-db`로 관리합니다.
+- DB는 비공개 RDS에 두고, EC2 보안 그룹에서 오는 5432 연결만 허용합니다. 로컬 개발 DB는 아래처럼 별도 `infra-db`로 관리합니다.
 
 ### DB 인프라 분리
 

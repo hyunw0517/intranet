@@ -11,8 +11,9 @@ import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { CommonModule } from './common/common.module';
 import { AccessTokenGuard } from './auth/guard/bearer-token.guard';
-import { APP_FILTER, APP_GUARD } from '@nestjs/core/constants';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core/constants';
 import { AllExceptionsFilter } from './common/filter/all-exceptions.filter';
+import { StreamCleanupInterceptor } from './common/interceptor/stream-cleanup.interceptor';
 import { RolesGuard } from './auth/guard/roles.guard';
 import { OrganizationModule } from './organization/organization.module';
 import { BoardsModule } from './boards/boards.module';
@@ -65,6 +66,10 @@ import { ProjectsApprovalModule } from './projects/projects-approval.module';
     {
       provide: APP_FILTER, // 전역 예외 필터: 5xx를 요청 정보(메서드·경로·작업자)와 스택과 함께 기록
       useClass: AllExceptionsFilter,
+    },
+    {
+      provide: APP_INTERCEPTOR, // 파일 다운로드가 중간에 끊기면 저장소 스트림(S3 연결)을 닫는다
+      useClass: StreamCleanupInterceptor,
     },
   ],
 })

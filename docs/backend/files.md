@@ -47,9 +47,12 @@
 | `src/common/util/sanitize-html.util.ts` | 본문 HTML 정제(`sanitizeEditorHtml`), 이미지 파일명 추출(`extractImageNames`) |
 | `src/common/storage/file-storage.ts` | 저장소 계약 (추상 클래스, DI 토큰) |
 | `src/common/storage/local-file-storage.ts` | 로컬 디스크 구현 (루트 = `backend/.env` `UPLOAD_ROOT=../uploads` → `intranet/uploads/`. 루트를 아는 유일한 곳) |
+| `src/common/storage/s3-file-storage.ts` | S3 구현 (`S3_BUCKET`, 리전 `AWS_REGION`, 인증은 IAM 역할) |
+| `src/common/storage/file-storage.provider.ts` | `FILE_STORAGE=local\|s3`로 구현체 선택(`useFactory`), 잘못된 값은 시작 단계 오류 |
+| `src/common/interceptor/stream-cleanup.interceptor.ts` | 다운로드가 중간에 끊기면 저장소 스트림을 닫는 전역 인터셉터 (7장) |
 | `src/common/files.service.ts` | 업로드 저장, 공개 조회, 대상별 조회, 연결(`syncTargetFiles`), 삭제 |
 | `src/common/files.controller.ts` | 업로드 2개 + 공개 이미지·썸네일 조회 |
-| `src/common/common.module.ts` | `{ provide: FileStorage, useClass: LocalFileStorage }`, `FilesService` export |
+| `src/common/common.module.ts` | `fileStorageProvider` 등록, `FilesService` export |
 | `src/boards/posts.service.ts` | `toContentFields`, `syncPostFiles`, 작성·수정·삭제 트랜잭션, `openAttachment`, 앨범 썸네일 |
 | `src/boards/posts.controller.ts` | 첨부 다운로드 `GET :postId/files/:fileId` |
 | `src/boards/dto/create-post.dto.ts` | `attachmentIds?: number[]` (최대 10개, 정수) |
@@ -376,25 +379,32 @@ export abstract class FileStorage {
   abstract remove(key: string): Promise<void>;                  // 없어도 오류 없음
 }
 
-// common.module.ts
-{ provide: FileStorage, useClass: LocalFileStorage }
+// file-storage.provider.ts (common.module.ts가 등록)
+// FILE_STORAGE가 s3면 new S3FileStorage(S3_BUCKET), 비어 있거나 local이면 new LocalFileStorage(config)
+{ provide: FileStorage, inject: [ConfigService], useFactory: (config) => ... }
 ```
 
 - **interface가 아닌 abstract class인 이유:** TypeScript interface는 컴파일하면 사라진다. Nest DI는 런타임에 "무엇을 주입할지" 토큰이 필요한데, 클래스는 런타임에도 남아서 토큰으로 쓸 수 있다. `FilesService`는 `constructor(private storage: FileStorage)`만 쓰면 된다.
 - **key 규칙이 저장소와 무관하다:** `images/2026/11/<uuid>.png`는 로컬에서는 `uploads/` 아래 상대 경로, S3에서는 객체 키로 그대로 쓴다. DB 데이터를 옮길 필요가 없다.
 
-### S3로 바꿀 때 할 일
+### S3 구현 (`S3FileStorage`)
+
+| 항목 | 내용 |
+|---|---|
+| 메서드 | `save` = `PutObject`(ContentType 지정), `openStream` = `GetObject`의 Body 스트림(`NoSuchKey`면 null → 404), `remove` = `DeleteObject`(S3는 없는 key를 지워도 성공) |
+| 구현체 선택 | `.env`의 `FILE_STORAGE=local\|s3`. 비우면 `local`. 다른 값이거나, s3인데 `S3_BUCKET`이 비면 서버가 시작하지 않는다(오타가 조용히 로컬 디스크로 넘어가지 않게, `ADDONS`와 같은 방식) |
+| 인증 | 액세스 키를 env에 두지 않는다. SDK 기본 인증 순서를 따라 EC2에서는 인스턴스 IAM 역할(인스턴스 프로파일), 로컬에서 S3를 시험할 때는 AWS CLI 프로필. 리전은 SDK가 `AWS_REGION`을 직접 읽는다 |
+| 다운로드 중단 | `GetObject` 스트림은 끝까지 읽거나 `destroy()`해야 S3 연결이 풀린다. Nest는 `StreamableFile`을 `pipe`만 해서, 사용자가 다운로드를 취소하면 스트림이 열린 채 남고 쌓이면 SDK 연결 풀이 차서 이후 다운로드가 멈춘다. 그래서 전역 인터셉터 `StreamCleanupInterceptor`가, 응답이 `StreamableFile`이면 응답 `close` 때 스트림을 `destroy()`한다. 컨트롤러 8곳을 고치지 않고 한 곳에서 처리한다(로컬 파일 핸들도 같이 닫힌다) |
+| 기존 파일 이전 | `uploads/` 폴더를 같은 key 구조로 버킷에 올리면 DB 수정 없이 동작한다(`aws s3 sync uploads/ s3://<버킷>/`) |
+
+### 남은 S3 관련 일
 
 | 할 일 | 설명 |
 |---|---|
-| `S3FileStorage` 작성 | `@aws-sdk/client-s3`의 `PutObject`(save), `GetObject` Body 스트림(openStream, NoSuchKey → null), `DeleteObject`(remove) |
-| provider 교체 | `useClass` 교체. 로컬 개발도 유지하려면 환경변수로 구현체를 고르는 `useFactory` |
-| 인증 | 액세스 키를 `.env`에 두지 않고 EC2 IAM Role(인스턴스 프로파일)로 |
-| 기존 파일 이전 | `uploads/` 폴더를 같은 key 구조로 버킷에 업로드하면 DB 수정 없이 동작 |
-| 대용량 첨부 (2026-11-25 결정) | **첨부만** 브라우저 → S3 presigned URL 직접 업로드(서버 메모리·nginx 부담 제거). ① 업로드 요청(권한·확장자·크기 검사, `Files` 대기 행, 크기 상한을 넣은 짧은 만료 URL) → ② 브라우저가 S3에 직접 PUT → ③ 완료 알림(서버가 `HeadObject`로 존재·크기 확인, 앞부분을 읽어 형식 확인). 이미지는 썸네일(`sharp`)·시그니처 검사가 서버에서 필요해 지금처럼 서버 경유. 정할 것: 대기 파일 정리(S3 수명 주기 규칙 또는 배치), 버킷 CORS, 다운로드도 presigned로 할지 |
+| 대용량 첨부 (2026-11-25 결정, 시기 미정) | **첨부만** 브라우저 → S3 presigned URL 직접 업로드(서버 메모리·nginx 부담 제거). ① 업로드 요청(권한·확장자·크기 검사, `Files` 대기 행, 크기 상한을 넣은 짧은 만료 URL) → ② 브라우저가 S3에 직접 PUT → ③ 완료 알림(서버가 `HeadObject`로 존재·크기 확인, 앞부분을 읽어 형식 확인). 이미지는 썸네일(`sharp`)·시그니처 검사가 서버에서 필요해 지금처럼 서버 경유. 정할 것: 대기 파일 정리(S3 수명 주기 규칙 또는 배치), 버킷 CORS, 다운로드도 presigned로 할지 |
 | (선택) 이미지 전송 | CloudFront 앞에 두기. 지금은 NestJS가 스트리밍하는 구조 그대로도 동작 |
 
-바꾸지 않는 것: 컨트롤러, `FilesService`, 게시판 코드, 프론트, DB.
+S3로 바꾸면서 바꾸지 않은 것: 컨트롤러, `FilesService`, 게시판 코드, 프론트, DB.
 
 로컬 디스크를 계속 쓴다면: 운영 컨테이너에서 `UPLOAD_ROOT` 위치를 Docker 볼륨으로 마운트해야 재배포해도 파일이 남는다.
 
@@ -445,7 +455,6 @@ export abstract class FileStorage {
 ## 10. 남은 일
 
 - **미연결·삭제 파일 정리 배치:** 예) 업로드 후 하루가 지나도 미연결인 파일, soft delete 후 일정 기간 지난 파일 → 저장소 원본 + `thumbnailKey(path)` 썸네일 삭제 + 행 정리.
-- 운영 `uploads` Docker 볼륨 또는 `S3FileStorage`.
 - 결재 첨부(`APPROVAL_DOCUMENT`)에 같은 `syncTargetFiles` / `openTargetFile` 재사용.
 - Docker(Linux) 이미지에서 sharp 설치 확인 (Windows용 바이너리와 다르므로 컨테이너 안에서 `npm ci`).
 

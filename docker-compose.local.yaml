@@ -7,6 +7,7 @@
 #     프론트는 build 스크립트의 arm64 :local을 에뮬레이션으로 쓴다(Prisma가 없어 문제없음, platform 명시로 경고를 끔)
 #   - DB: RDS 대신 infra-db의 postgres18 컨테이너 → infra-db 네트워크에 연결
 #   - 포트: 개발 서버(3000·3100)와 겹치지 않게 nginx는 8080, 백엔드는 3200으로 직접 호출도 해 본다
+#   - 파일 저장소: PC에는 IAM 역할이 없어 S3 대신 컨테이너 안 임시 폴더에 쓴다(컨테이너를 지우면 사라짐)
 
 services:
   intranet-migrate:
@@ -20,6 +21,9 @@ services:
     networks: [default, infra-db]
     ports:
       - "127.0.0.1:3200:3100"
+    environment:
+      FILE_STORAGE: local
+      UPLOAD_ROOT: /tmp/uploads
 
   intranet-frontend:
     image: ghcr.io/hyunw0517/intranet-frontend:local

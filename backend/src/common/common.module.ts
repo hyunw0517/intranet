@@ -4,8 +4,7 @@ import { CommonController } from './common.controller';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { FilesController } from './files.controller';
 import { FilesService } from './files.service';
-import { FileStorage } from './storage/file-storage';
-import { LocalFileStorage } from './storage/local-file-storage';
+import { fileStorageProvider } from './storage/file-storage.provider';
 import { AuditService } from './audit.service';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
@@ -28,8 +27,7 @@ import { HolidaysService } from './holidays.service';
     HolidaysService,
     NotificationsService,
     AddonsService,
-    // 파일 저장소: 운영에서 S3를 쓰면 S3FileStorage를 만들어 반영.
-    { provide: FileStorage, useClass: LocalFileStorage },
+    fileStorageProvider, // 파일 저장소: .env의 FILE_STORAGE로 로컬 디스크 / S3 선택
   ],
   exports: [CommonService, FilesService, AuditService, NotificationsService, AddonsService],
   imports: [

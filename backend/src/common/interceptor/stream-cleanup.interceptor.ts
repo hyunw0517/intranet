@@ -17,6 +17,11 @@ export class StreamCleanupInterceptor implements NestInterceptor {
             tap( ( body ) => {
                 if ( !( body instanceof StreamableFile ) ) return;
                 const stream = body.getStream();
+                // 권한 확인·저장소 요청 중에 이미 끊겼으면 'close'가 지나간 뒤라 예약이 실행되지 않는다.
+                if ( response.destroyed ) {
+                    stream.destroy();
+                    return;
+                }
                 response.once( 'close', () => stream.destroy() );
             }),
         );

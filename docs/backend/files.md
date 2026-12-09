@@ -394,7 +394,8 @@ export abstract class FileStorage {
 | 메서드 | `save` = `PutObject`(ContentType 지정), `openStream` = `GetObject`의 Body 스트림(`NoSuchKey`면 null → 404), `remove` = `DeleteObject`(S3는 없는 key를 지워도 성공) |
 | 구현체 선택 | `.env`의 `FILE_STORAGE=local\|s3`. 비우면 `local`. 다른 값이거나, s3인데 `S3_BUCKET`이 비면 서버가 시작하지 않는다(오타가 조용히 로컬 디스크로 넘어가지 않게, `ADDONS`와 같은 방식) |
 | 인증 | 액세스 키를 env에 두지 않는다. SDK 기본 인증 순서를 따라 EC2에서는 인스턴스 IAM 역할(인스턴스 프로파일), 로컬에서 S3를 시험할 때는 AWS CLI 프로필. 리전은 SDK가 `AWS_REGION`을 직접 읽는다 |
-| 다운로드 중단 | `GetObject` 스트림은 끝까지 읽거나 `destroy()`해야 S3 연결이 풀린다. Nest는 `StreamableFile`을 `pipe`만 해서, 사용자가 다운로드를 취소하면 스트림이 열린 채 남고 쌓이면 SDK 연결 풀이 차서 이후 다운로드가 멈춘다. 그래서 전역 인터셉터 `StreamCleanupInterceptor`가, 응답이 `StreamableFile`이면 응답 `close` 때 스트림을 `destroy()`한다. 컨트롤러 8곳을 고치지 않고 한 곳에서 처리한다(로컬 파일 핸들도 같이 닫힌다) |
+| IAM 권한 | 그 버킷의 객체에 `s3:PutObject`·`s3:GetObject`·`s3:DeleteObject`(리소스 `arn:aws:s3:::<버킷>/*`) + 버킷에 `s3:ListBucket`(리소스 `arn:aws:s3:::<버킷>`). ListBucket이 없으면 S3는 없는 key에 `NoSuchKey`(404) 대신 `AccessDenied`(403)를 줘서 500이 된다 - 예전 업로드의 썸네일 대체, 첨부 복사("다시 기안")의 사라진 파일 건너뛰기가 깨진다. 403을 코드에서 "없음"으로 바꾸면 진짜 권한 설정 실수까지 404로 숨겨져서 권한 쪽에서 맞췄다 |
+| 다운로드 중단 | `GetObject` 스트림은 끝까지 읽거나 `destroy()`해야 S3 연결이 풀린다. Nest는 `StreamableFile`을 `pipe`만 해서, 사용자가 다운로드를 취소하면 스트림이 열린 채 남고 쌓이면 SDK 연결 풀이 차서 이후 다운로드가 멈춘다. 그래서 전역 인터셉터 `StreamCleanupInterceptor`가, 응답이 `StreamableFile`이면 응답 `close` 때 스트림을 `destroy()`한다(파일을 반환하기 전에 이미 끊겼으면 바로 닫는다 - `close`가 지나간 뒤라 예약이 실행되지 않기 때문). 컨트롤러 8곳을 고치지 않고 한 곳에서 처리한다(로컬 파일 핸들도 같이 닫힌다) |
 | 기존 파일 이전 | `uploads/` 폴더를 같은 key 구조로 버킷에 올리면 DB 수정 없이 동작한다(`aws s3 sync uploads/ s3://<버킷>/`) |
 
 ### 남은 S3 관련 일

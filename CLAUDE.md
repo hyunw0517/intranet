@@ -16,6 +16,15 @@
 - Notion 주소 표(페이지·DB URL, data source)와 면접 Q&A DB의 속성·본문 형식은 `interview-qa` skill에 있다. 검색하지 말고 그 표의 주소로 바로 접근한다.
 - 문서화 흐름(devlog → Notion)과 트러블슈팅 후보 표는 `docs/portfolio.md`(비공개)를 따른다. 절차 형식을 바꿀 때는 skill 파일을 고친다.
 
+## 하위 에이전트
+
+| 역할 | 에이전트 | 위치 |
+|---|---|---|
+| 구현이 끝난 변경을 설계 문서와 대조해 독립 검토 (PR 만들기 전) | `reviewer` | 원본 `harness/claude/agents/reviewer.md` |
+
+- 기능 구현 후 PR을 만들기 전에 `reviewer`를 부른다. 검토 범위(커밋 범위)와 관련 설계 문서 장을 넘긴다. 구현 대화는 넘기지 않는다(독립된 시선이 목적).
+- 발견 사항은 사용자에게 그대로 보여 주고, 고칠지는 사용자가 정한다. 설계는 사용자가 하므로 설계와 구현은 하위 에이전트에게 맡기지 않는다.
+
 ## Hook (원본 `harness/claude/settings.json`, 설치: `node harness/install-claude.mjs`)
 
 | 시점 | 하는 일 |

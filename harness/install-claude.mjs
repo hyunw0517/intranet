@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// harness/claude/ → .claude/ 복사 (hook 연결 settings.json + skill).
+// harness/claude/ → .claude/ 복사 (hook 연결 settings.json + skill + 하위 에이전트 정의).
 // 원격 도구는 .claude 폴더에 쓸 수 없어서, 처음 한 번은 사용자가 직접 실행한다.
 //   node harness/install-claude.mjs           없는 파일만 복사
 //   node harness/install-claude.mjs --force   이미 있어도 덮어씀

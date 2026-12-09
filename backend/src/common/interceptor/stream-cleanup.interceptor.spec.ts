@@ -29,6 +29,14 @@ describe('StreamCleanupInterceptor', () => {
         expect( stream.destroyed ).toBe( true );
     });
 
+    it('파일을 반환하기 전에 연결이 이미 끊겼으면 스트림을 바로 닫는다', async () => {
+        const response = Object.assign( new EventEmitter(), { destroyed: true } );
+        const stream = new Readable({ read() {} });
+
+        await firstValueFrom( interceptor.intercept( httpContext( response ), handler( new StreamableFile( stream ) ) ) );
+        expect( stream.destroyed ).toBe( true );
+    });
+
     it('파일이 아닌 응답은 그대로 통과시킨다', async () => {
         const response = new EventEmitter();
         const body = { ok: true };

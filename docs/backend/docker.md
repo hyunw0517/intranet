@@ -54,7 +54,7 @@
 | `--env-file`로 실행하자 DB 연결 실패 | `docker run --env-file`은 따옴표를 벗기지 않아 값에 `"`가 들어감 | Docker용 env 파일은 따옴표 없이 쓴다 |
 | 컨테이너에서 `localhost:5433` DB에 못 붙음 | 컨테이너 안의 `localhost`는 컨테이너 자신 | `--network infra-db-net` + `infra-postgres18:5432` (운영은 RDS 주소) |
 | `Ctrl+C`·`docker stop`으로 바로 안 멈추고 10초 뒤 강제 종료 | Node가 PID 1로 실행되면 처리기 없는 SIGINT·SIGTERM을 무시. Docker는 10초 뒤 SIGKILL | `docker run --init` / compose `init: true` |
-| 업로드 실패(로컬 저장소) | `UPLOAD_ROOT`가 없으면 `../uploads` = 컨테이너의 `/uploads`인데 `node` 사용자는 `/`에 쓸 수 없음 | env에 `UPLOAD_ROOT`를 주고 볼륨 연결 (S3 전환 전까지) |
+| 업로드 실패(로컬 저장소) | `UPLOAD_ROOT`가 없으면 `../uploads` = 컨테이너의 `/uploads`인데 `node` 사용자는 `/`에 쓸 수 없음 | env에 `UPLOAD_ROOT`를 주고 볼륨 연결. 운영은 S3(`FILE_STORAGE=s3`)라 해당 없고, `FILE_STORAGE=local`로 컨테이너를 돌릴 때만 |
 | 로컬 compose 시험에서 로그인은 되는데 조회 API가 500, 로그에 `PrismaClientUnknownRequestError`·`memory access out of bounds` (2026-11-25) | arm64 이미지를 PC(x86)에서 에뮬레이션(QEMU)으로 돌리면 Prisma 7의 쿼리 엔진(WASM)이 깨진다(빌드 단계 `prisma generate` 실패와 같은 계열). 같은 코드의 x86 이미지는 같은 API가 200 | 로컬 시험의 백엔드는 x86 이미지(`:local-amd64`)로. 실제 ARM 서버는 에뮬레이션이 없어 해당 없음(서버에서 확인 예정) |
 
 ## 6. 로컬에서 이미지 확인하기
@@ -73,7 +73,7 @@ docker run --rm ghcr.io/hyunw0517/intranet-backend:local sh -c "whoami; ls -a /a
 ```powershell
 docker buildx build --platform linux/amd64 -t ghcr.io/hyunw0517/intranet-backend:local-amd64 --load backend
 ```
-- env 파일은 `intranet/env/intranet.backend.env`(git 제외). `.env`를 복사해 DB 호스트를 `infra-postgres18:5432`로 바꾼다. `UPLOAD_ROOT`·`TZ`는 compose가 정한다.
+- env 파일은 `intranet/env/intranet.backend.env`(git 제외). `.env`를 복사해 DB 호스트를 `infra-postgres18:5432`로 바꾼다. `TZ`·`FILE_STORAGE`는 compose가 정한다(운영은 S3, 로컬 시험은 `docker-compose.local.yaml`이 `FILE_STORAGE=local`·`UPLOAD_ROOT=/tmp/uploads`로 덮어써 컨테이너 안 임시 폴더에 쓴다).
 
 ```powershell
 docker compose -f docker-compose.prod.yaml -f docker-compose.local.yaml up -d
@@ -92,7 +92,6 @@ docker compose -f docker-compose.prod.yaml -f docker-compose.local.yaml down
 ## 7. 남은 것
 
 - 프론트엔드·nginx 서비스 추가 (compose 다음 단계)
-- 서버 첫 실행 전 `uploads` 폴더 소유자를 uid 1000으로 (로컬 Windows는 권한 제한이 없어 확인되지 않음)
 - `X-Powered-By: Express` 헤더 제거
 - 결정 필요: env 필수 키 시작 검증(`ConfigModule` `validate`), `app.enableShutdownHooks()`
 - 서버에서 확인: arm64에서 `prisma migrate deploy`(generate와 다른 엔진)

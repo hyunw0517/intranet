@@ -9,19 +9,44 @@
 name: intranet
 
 services:
+  # ── DB (PostgreSQL 18) ──
+  # 데모는 매일 덤프로 초기화해 지킬 데이터가 적어, 비용 때문에 RDS 대신 같은 서버의 컨테이너에 둔다.
+  # 규모가 커지거나 실제 데이터를 받으면 RDS로 옮긴다(DATABASE_URL의 호스트만 바뀐다).
+  intranet-db:
+    image: postgres:18
+    env_file: ./env/intranet.db.env # POSTGRES_PASSWORD(슈퍼유저), APP_DB_PASSWORD(앱 계정)
+    environment:
+      POSTGRES_USER: postgres
+      APP_DB_NAME: intranet # 앱 계정은 intranet_user (db/init 스크립트)
+      TZ: Asia/Seoul
+    volumes:
+      - intranet-db-data:/var/lib/postgresql # 18부터 마운트 위치가 /var/lib/postgresql (data 하위 아님)
+      - ./db/init:/docker-entrypoint-initdb.d:ro # 볼륨이 비어 있을 때(처음 한 번)만 실행
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d intranet"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    # 포트를 열지 않는다. 같은 compose 네트워크에서 intranet-db:5432로 접속한다
+    #   접속 확인: docker compose -f docker-compose.prod.yaml exec intranet-db psql -U intranet_user -d intranet
+
   # ── 마이그레이션: prisma migrate deploy만 실행하고 끝난다 ──
   # 백엔드와 같은 이미지를 쓴다(prisma CLI가 dependencies에 있는 이유). 적용할 마이그레이션이 없으면 바로 성공으로 끝난다.
   intranet-migrate:
-    image: ghcr.io/hyunw0517/intranet-backend:v1.0.0
+    image: ghcr.io/hyunw0517/intranet-backend:v1.0.1
     init: true
     env_file: ./env/intranet.backend.env
+    depends_on:
+      intranet-db:
+        condition: service_healthy
     # npx를 거치지 않고 prisma를 직접 실행한다(npx는 npm을 띄워 새 버전 확인 등 불필요한 일을 한다)
     command: ["node_modules/.bin/prisma", "migrate", "deploy"]
     restart: "no" # 한 번 실행하고 끝나는 작업이라 다시 켜지 않는다
 
   # ── 백엔드 (NestJS) ──
   intranet-backend:
-    image: ghcr.io/hyunw0517/intranet-backend:v1.0.0
+    image: ghcr.io/hyunw0517/intranet-backend:v1.0.1
     init: true # PID 1 문제: 없으면 docker stop 신호를 Node가 받지 못해 10초 뒤 강제 종료된다
     env_file: ./env/intranet.backend.env
     environment:
@@ -47,7 +72,7 @@ services:
   # ── 프론트엔드 (Next.js standalone) ──
   # 인스턴스별 값이 없어 env 파일이 없다(PORT·HOSTNAME은 이미지에 있음, docs/frontend/fe-21-docker.md)
   intranet-frontend:
-    image: ghcr.io/hyunw0517/intranet-frontend:v1.0.0
+    image: ghcr.io/hyunw0517/intranet-frontend:v1.0.1
     init: true
     environment:
       TZ: Asia/Seoul
@@ -80,3 +105,6 @@ services:
       intranet-frontend:
         condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  intranet-db-data: # DB 데이터. down 해도 남고, down -v 하면 지워진다

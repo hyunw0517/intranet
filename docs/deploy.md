@@ -38,7 +38,7 @@ docker compose -f docker-compose.prod.yaml up -d
 docker compose -f docker-compose.prod.yaml exec nginx nginx -s reload
 ```
 
-DB 마이그레이션은 백엔드보다 먼저 자동으로 실행된다.
+DB 컨테이너가 준비되면 마이그레이션이 백엔드보다 먼저 자동으로 실행된다. DB 데이터는 볼륨에 있어 `up -d`로 컨테이너를 다시 만들어도 남는다(`down -v`는 데이터까지 지우니 쓰지 않는다).
 
 ## 4. 확인
 
@@ -53,14 +53,14 @@ docker compose -f docker-compose.prod.yaml logs --tail 100 intranet-backend
 ## 5. 문제가 생기면
 
 이미지 태그를 이전 버전으로 돌리고 3번의 명령을 다시 실행한다.
-DB 마이그레이션은 자동으로 되돌아가지 않는다. DB가 바뀐 배포였다면 RDS 백업을 확인한다.
+DB 마이그레이션은 자동으로 되돌아가지 않는다. DB가 바뀐 배포였다면 배포 전에 DB를 백업해 둔다(`intranet-db`에서 `pg_dump`).
 
 ## 버전 기록
 
 | 버전 | 배포할 때 주의할 점 |
 |---|---|
 | v1.0.0 | 첫 배포 |
-| v1.0.1 | S3 사용. 서버 env에 `S3_BUCKET` 추가, EC2에 IAM 역할 연결(그 버킷의 Put·Get·Delete + `ListBucket`) |
+| v1.0.1 | S3 사용. 서버 env에 `S3_BUCKET` 추가, EC2에 IAM 역할 연결(그 버킷의 Put·Get·Delete + `ListBucket`). DB를 같은 서버의 `intranet-db` 컨테이너로(서버에 `db/init` 폴더와 `env/intranet.db.env` 필요, `DATABASE_URL` 호스트는 `intranet-db:5432`) |
 
 ---
 

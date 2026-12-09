@@ -52,7 +52,7 @@
 | arm64 빌드의 `prisma generate`에서 `unknown fields: , .` 검증 오류 수백 개 | x86 PC에서 arm64를 에뮬레이션(QEMU)하면 스키마 검증(WebAssembly)이 필드 이름을 빈 문자열로 읽음. 같은 스키마가 amd64에서는 통과 | `build` 단계를 `FROM --platform=$BUILDPLATFORM`으로 |
 | 빌드는 성공했는데 화면이 빨간 오류로 가득 | Docker는 빌드 로그를 stderr로 낸다. Windows PowerShell 5.1에서 `2>&1`로 합치면 줄마다 오류로 감싼다 | `2>&1`을 붙이지 않는다. 진짜 실패는 `ERROR: failed to build`·`exit code` 문구로 판단 |
 | `--env-file`로 실행하자 DB 연결 실패 | `docker run --env-file`은 따옴표를 벗기지 않아 값에 `"`가 들어감 | Docker용 env 파일은 따옴표 없이 쓴다 |
-| 컨테이너에서 `localhost:5433` DB에 못 붙음 | 컨테이너 안의 `localhost`는 컨테이너 자신 | `--network infra-db-net` + `infra-postgres18:5432` (운영은 RDS 주소) |
+| 컨테이너에서 `localhost:5433` DB에 못 붙음 | 컨테이너 안의 `localhost`는 컨테이너 자신 | `--network infra-db-net` + `infra-postgres18:5432` (운영 compose는 `intranet-db:5432`) |
 | `Ctrl+C`·`docker stop`으로 바로 안 멈추고 10초 뒤 강제 종료 | Node가 PID 1로 실행되면 처리기 없는 SIGINT·SIGTERM을 무시. Docker는 10초 뒤 SIGKILL | `docker run --init` / compose `init: true` |
 | 업로드 실패(로컬 저장소) | `UPLOAD_ROOT`가 없으면 `../uploads` = 컨테이너의 `/uploads`인데 `node` 사용자는 `/`에 쓸 수 없음 | env에 `UPLOAD_ROOT`를 주고 볼륨 연결. 운영은 S3(`FILE_STORAGE=s3`)라 해당 없고, `FILE_STORAGE=local`로 컨테이너를 돌릴 때만 |
 | 로컬 compose 시험에서 로그인은 되는데 조회 API가 500, 로그에 `PrismaClientUnknownRequestError`·`memory access out of bounds` (2026-11-25) | arm64 이미지를 PC(x86)에서 에뮬레이션(QEMU)으로 돌리면 Prisma 7의 쿼리 엔진(WASM)이 깨진다(빌드 단계 `prisma generate` 실패와 같은 계열). 같은 코드의 x86 이미지는 같은 API가 200 | 로컬 시험의 백엔드는 x86 이미지(`:local-amd64`)로. 실제 ARM 서버는 에뮬레이션이 없어 해당 없음(서버에서 확인 예정) |
@@ -65,15 +65,16 @@
 docker run --rm ghcr.io/hyunw0517/intranet-backend:local sh -c "whoami; ls -a /app"
 ```
 
-운영 compose로 로컬 DB에 붙여 실행 (2026-11-25부터, `docker run --env-file`로 하던 방법을 대신함):
+운영 compose를 로컬에서 그대로 실행 (2026-11-25부터, `docker run --env-file`로 하던 방법을 대신함. 2026-12-10부터 DB도 운영과 같은 `intranet-db` 컨테이너):
 
-- [docker-compose.prod.yaml](../../docker-compose.prod.yaml)(운영)에 [docker-compose.local.yaml](../../docker-compose.local.yaml)(로컬에서만 다른 점: 로컬 이미지, `infra-db-net` 네트워크, nginx `127.0.0.1:8080`·백엔드 `127.0.0.1:3200` 포트)을 덧붙인다.
+- [docker-compose.prod.yaml](../../docker-compose.prod.yaml)(운영)에 [docker-compose.local.yaml](../../docker-compose.local.yaml)(로컬에서만 다른 점: 로컬 이미지, nginx `127.0.0.1:8080`·백엔드 `127.0.0.1:3200` 포트, 파일 저장소)을 덧붙인다.
+- DB는 운영처럼 `intranet-db` 컨테이너가 빈 볼륨에서 시작해 마이그레이션이 전부 적용된다. 개발용 `infra-db`와는 볼륨·네트워크가 따로라 개발 데이터에 영향이 없다.
 - 백엔드는 **x86 이미지**로 시험한다(5장 표 마지막 줄: arm64 에뮬레이션에서는 조회가 500). 스크립트의 arm64 `:local`과 섞이지 않게 태그를 따로 붙인다. 프론트는 스크립트로 만든 arm64 `:local`을 그대로 쓴다.
 
 ```powershell
 docker buildx build --platform linux/amd64 -t ghcr.io/hyunw0517/intranet-backend:local-amd64 --load backend
 ```
-- env 파일은 `intranet/env/intranet.backend.env`(git 제외). `.env`를 복사해 DB 호스트를 `infra-postgres18:5432`로 바꾼다. `TZ`·`FILE_STORAGE`는 compose가 정한다(운영은 S3, 로컬 시험은 `docker-compose.local.yaml`이 `FILE_STORAGE=local`·`UPLOAD_ROOT=/tmp/uploads`로 덮어써 컨테이너 안 임시 폴더에 쓴다).
+- env 파일은 `intranet/env/`(git 제외)에 둔다. `intranet.db.env`는 `POSTGRES_PASSWORD`(슈퍼유저)·`APP_DB_PASSWORD`(`intranet_user`), `intranet.backend.env`는 `.env`를 복사해 `DATABASE_URL`을 `intranet_user:<APP_DB_PASSWORD>@intranet-db:5432/intranet`으로 바꾼다. `TZ`·`FILE_STORAGE`는 compose가 정한다(운영은 S3, 로컬 시험은 `docker-compose.local.yaml`이 `FILE_STORAGE=local`·`UPLOAD_ROOT=/tmp/uploads`로 덮어써 컨테이너 안 임시 폴더에 쓴다).
 
 ```powershell
 docker compose -f docker-compose.prod.yaml -f docker-compose.local.yaml up -d
@@ -81,12 +82,13 @@ docker compose -f docker-compose.prod.yaml -f docker-compose.local.yaml ps -a   
 docker compose -f docker-compose.prod.yaml -f docker-compose.local.yaml logs intranet-migrate
 curl.exe -s -o NUL -w "%{http_code}" http://localhost:3200/                                  # 200 (백엔드 직접)
 # 브라우저 http://localhost:8080 : nginx를 거쳐 화면·로그인·조회·채팅 확인
-docker compose -f docker-compose.prod.yaml -f docker-compose.local.yaml down
+docker compose -f docker-compose.prod.yaml -f docker-compose.local.yaml down -v           # -v: 시험용 DB 볼륨까지 지움
 ```
 
 - 3200으로 연결하는 이유: 개발 서버(3100)와 겹치지 않게.
 - 컨테이너에는 `/api` 접두사가 없다(Nginx·Next.js가 떼고 넘김). Swagger는 `http://localhost:3200/docs`.
-- `down`은 이 compose가 만든 컨테이너·네트워크만 지운다. `infra-db-net`은 `external`이라 그대로 둔다.
+- `down -v`는 이 compose가 만든 컨테이너·네트워크·볼륨만 지운다. 개발용 `infra-db`는 건드리지 않는다. **서버에서는 `-v`를 쓰지 않는다**(운영 DB가 지워진다).
+- 2026-12-10 확인: 빈 볼륨에서 `intranet-db` 초기화(`[init] database=intranet user=intranet_user`) → migrate 전체 적용 → backend·frontend `healthy`, nginx 경유 `/login` 200, 테이블 52개 소유자 `intranet_user`, PUBLIC의 `CONNECT` 권한 없음, DB 시간대 UTC(개발·e2e DB와 같게 `TZ`를 주지 않음), 컨테이너를 다시 만들어도 데이터 유지·migrate `No pending migrations`.
 - 2026-11-25 확인: migrate `No pending migrations to apply.` 후 backend 시작, 약 20초 뒤 `healthy`, `GET /` 200, 시각 KST, `/app/uploads`에 `node` 사용자로 쓰기 가능.
 
 ## 7. 남은 것

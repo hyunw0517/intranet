@@ -137,6 +137,8 @@ describe('휴가', () => {
 
         it('12월 재계산은 다음 해 행도 만든다 → 다음 해 조정·연차 신청 가능, 지난 연도는 조정 불가', async () => {
             const next = year + 1;
+            // 12월에 돌리면 앞 테스트의 재계산(기준일 오늘)이 다음 해 행을 이미 만든다
+            await prisma.leaveGrant.deleteMany({ where: { year: next } });
             // 다음 해 행이 없을 때: 조정 404, 다음 해 연차 상신은 부여 0으로 거부
             await http().patch( `/approvals/leaves/grants/${ids.e}` ).set( auth( token.admin ) ).send({ year: next, adjustDays: 1, adjustReason: '이월', permanentDays: 0 }).expect( 404 );
 

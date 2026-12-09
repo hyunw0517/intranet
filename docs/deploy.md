@@ -17,13 +17,13 @@ npm run typecheck; npm run lint:check
 ## 2. 태그 달고 이미지 올리기 (PC)
 
 ```powershell
-git tag v1.1.0
-git push origin v1.1.0
+git tag v1.0.1
+git push origin v1.0.1
 
 git status   # 바뀐 파일이 없어야 한다. 스크립트는 지금 폴더의 파일로 빌드한다
 
-.\scripts\build-backend.ps1 v1.1.0 -Push
-.\scripts\build-frontend.ps1 v1.1.0 -Push   # 프론트가 바뀌었을 때만
+.\scripts\build-backend.ps1 v1.0.1 -Push
+.\scripts\build-frontend.ps1 v1.0.1 -Push   # 프론트가 바뀌었을 때만
 ```
 
 ## 3. 서버에 반영
@@ -60,7 +60,7 @@ DB 마이그레이션은 자동으로 되돌아가지 않는다. DB가 바뀐 �
 | 버전 | 배포할 때 주의할 점 |
 |---|---|
 | v1.0.0 | 첫 배포 |
-| v1.1.0 | S3 사용. 서버 env에 `S3_BUCKET` 추가, EC2에 IAM 역할 연결(그 버킷의 Put·Get·Delete + `ListBucket`) |
+| v1.0.1 | S3 사용. 서버 env에 `S3_BUCKET` 추가, EC2에 IAM 역할 연결(그 버킷의 Put·Get·Delete + `ListBucket`) |
 
 ---
 

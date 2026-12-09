@@ -47,7 +47,7 @@ EC2
 
 ### 이미지 빌드·배포 방식 (2026-11-24 결정, 11/25 빌드를 GitHub Actions로)
 
-- 운영 서버에서 `git pull` 후 빌드하지 않는다(서버 메모리를 빌드가 차지하고, 서버에 소스·빌드 도구가 필요함). `linux/arm64` 이미지를 빌드해 레지스트리 **GHCR(GitHub Container Registry, 공개 이미지)**에 push하고, EC2는 `docker compose pull && docker compose up -d`만 한다. 서버에는 compose 파일·env 파일·Nginx 설정만 둔다.
+- 운영 서버에서 `git pull` 후 빌드하지 않는다(서버 메모리를 빌드가 차지하고, 서버에 소스·빌드 도구가 필요함). `linux/arm64` 이미지를 빌드해 레지스트리 **GHCR(GitHub Container Registry, 공개 이미지)**에 push하고, EC2는 `docker compose pull && docker compose up -d`만 한다. 서버에는 compose 파일·env 파일·Nginx 설정·DB 초기화 스크립트(`db/init/`)만 둔다.
 - **빌드는 GitHub Actions가 한다**(2026-11-25 사용자 결정, 11/24에는 로컬 PC에서 `docker buildx`). `main`에 `v*` 태그를 push하면 워크플로(`.github/workflows/`, 예정)가 ARM 러너에서 빌드 → 이미지 확인(`bcrypt`·`sharp` 로드 등, 지금 `scripts/build-*.ps1`의 확인과 같음) → GHCR push를 한다. 이미지 태그는 git 태그 이름을 그대로 쓰고, GHCR 로그인은 워크플로의 `GITHUB_TOKEN`으로 한다.
   - 이유: ARM 러너는 에뮬레이션(QEMU)이 없어 느린 arm64 빌드와 크로스 빌드 문제를 피하고, 빌드 결과가 PC 상태(커밋하지 않은 파일, 로그인 토큰)와 무관해진다. 확인을 통과한 이미지만 올라간다(지금 스크립트는 `-Push`이면 확인을 건너뜀).
   - **서버 반영은 사람이 한다**: Actions 성공을 확인한 뒤 EC2에서 이미지 태그를 바꾸고 `pull && up -d`. Actions가 SSH로 EC2에 접속해 자동 배포하는 방식은 하지 않는다(SSH 키를 GitHub Secrets에 맡기고 22번 포트를 고정 IP가 없는 러너 쪽에도 열어야 함, 사용자 결정).

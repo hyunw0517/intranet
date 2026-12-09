@@ -29,8 +29,15 @@ git status   # 바뀐 파일이 없어야 한다. 스크립트는 지금 폴더�
 ## 3. 서버에 반영
 
 1. 새 환경변수가 있으면 `env/intranet.backend.env`에 넣는다.
-2. `docker-compose.prod.yaml`의 이미지 태그를 새 버전으로 바꾼다. 백엔드는 `intranet-migrate`와 `intranet-backend` 두 군데다.
-3. 실행한다.
+2. 이번 배포에 DB 마이그레이션이 있으면 먼저 DB를 백업한다. 마이그레이션은 자동으로 되돌아가지 않아서, 되돌릴 때 이 파일이 필요하다.
+
+   ```bash
+   mkdir -p backup
+   docker compose -f docker-compose.prod.yaml exec -T intranet-db pg_dump -U intranet_user -d intranet -Fc > backup/intranet-$(date +%Y%m%d-%H%M).dump
+   ```
+
+3. `docker-compose.prod.yaml`의 이미지 태그를 새 버전으로 바꾼다. 백엔드는 `intranet-migrate`와 `intranet-backend` 두 군데다.
+4. 실행한다.
 
 ```bash
 docker compose -f docker-compose.prod.yaml pull
@@ -53,7 +60,14 @@ docker compose -f docker-compose.prod.yaml logs --tail 100 intranet-backend
 ## 5. 문제가 생기면
 
 이미지 태그를 이전 버전으로 돌리고 3번의 명령을 다시 실행한다.
-DB 마이그레이션은 자동으로 되돌아가지 않는다. DB가 바뀐 배포였다면 배포 전에 DB를 백업해 둔다(`intranet-db`에서 `pg_dump`).
+DB 마이그레이션은 자동으로 되돌아가지 않는다. DB가 바뀐 배포였다면 3장 2번에서 뜬 백업으로 복원한다(`pg_restore --clean`).
+
+**처음 띄울 때 DB 초기화가 실패했다면** (예: `env/intranet.db.env`에 값이 빠짐): 초기화 스크립트는 볼륨이 비어 있을 때 한 번만 실행되므로, 값을 고친 뒤 다시 띄워도 `intranet_user`가 없는 채로 남는다. 데이터가 아직 없을 때라 볼륨을 지우고 다시 띄운다.
+
+```bash
+docker compose -f docker-compose.prod.yaml down -v   # 첫 초기화 실패 때만. 데이터가 있으면 절대 쓰지 않는다
+docker compose -f docker-compose.prod.yaml up -d
+```
 
 ## 버전 기록
 

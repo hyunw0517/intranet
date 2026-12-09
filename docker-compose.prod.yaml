@@ -18,12 +18,14 @@ services:
     environment:
       POSTGRES_USER: postgres
       APP_DB_NAME: intranet # 앱 계정은 intranet_user (db/init 스크립트)
-      TZ: Asia/Seoul
+      # TZ는 주지 않는다(UTC). 컬럼이 시간대 없는 timestamp라, 개발·e2e DB(UTC)와 달라지면
+      # DB 기본값(CURRENT_TIMESTAMP)으로 채워지는 시각만 운영에서 9시간 어긋날 수 있다.
     volumes:
       - intranet-db-data:/var/lib/postgresql # 18부터 마운트 위치가 /var/lib/postgresql (data 하위 아님)
       - ./db/init:/docker-entrypoint-initdb.d:ro # 볼륨이 비어 있을 때(처음 한 번)만 실행
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d intranet"]
+      # -h 127.0.0.1: 첫 초기화 중의 임시 서버는 소켓으로만 떠 있어, TCP로 확인해야 init이 끝난 뒤에 healthy가 된다
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d intranet"]
       interval: 10s
       timeout: 5s
       retries: 5

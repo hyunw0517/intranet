@@ -88,7 +88,7 @@ docker compose -f docker-compose.prod.yaml -f docker-compose.local.yaml down -v 
 - 3200으로 연결하는 이유: 개발 서버(3100)와 겹치지 않게.
 - 컨테이너에는 `/api` 접두사가 없다(Nginx·Next.js가 떼고 넘김). Swagger는 `http://localhost:3200/docs`.
 - `down -v`는 이 compose가 만든 컨테이너·네트워크·볼륨만 지운다. 개발용 `infra-db`는 건드리지 않는다. **서버에서는 `-v`를 쓰지 않는다**(운영 DB가 지워진다).
-- 2026-12-10 확인: 빈 볼륨에서 `intranet-db` 초기화(`[init] database=intranet user=intranet_user`) → migrate 전체 적용 → backend·frontend `healthy`, nginx 경유 `/login` 200, 테이블 52개 소유자 `intranet_user`, PUBLIC의 `CONNECT` 권한 없음, DB 시간대 `Asia/Seoul`.
+- 2026-12-10 확인: 빈 볼륨에서 `intranet-db` 초기화(`[init] database=intranet user=intranet_user`) → migrate 전체 적용 → backend·frontend `healthy`, nginx 경유 `/login` 200, 테이블 52개 소유자 `intranet_user`, PUBLIC의 `CONNECT` 권한 없음, DB 시간대 UTC(개발·e2e DB와 같게 `TZ`를 주지 않음), 컨테이너를 다시 만들어도 데이터 유지·migrate `No pending migrations`.
 - 2026-11-25 확인: migrate `No pending migrations to apply.` 후 backend 시작, 약 20초 뒤 `healthy`, `GET /` 200, 시각 KST, `/app/uploads`에 `node` 사용자로 쓰기 가능.
 
 ## 7. 남은 것

@@ -205,7 +205,7 @@ intranet/backend/
 
 - 함께 생기고 함께 사라지는 데이터는 한 모듈로 묶는다. (조직 마스터 데이터 → `organization`, 게시판·글·댓글 → `boards`)
 - [R-ARCH-01] 파일 기능은 `common`에 두되 **common은 업무 모듈을 import하지 않는다.** 첨부 다운로드 권한은 각 업무 모듈 컨트롤러가 검사한 뒤 `FilesService`로 스트리밍한다. (예: `GET /boards/:boardId/posts/:postId/files/:fileId`)
-  - 먼저 업로드(`POST /common/files/images` 공개 uuid 주소 / `attachments` 비공개)하고 저장 시 연결한다. 저장 위치는 `FileStorage` 추상 클래스 뒤(현재 로컬 `UPLOAD_ROOT=../uploads`, 운영 S3는 구현체만 추가). 경로 규칙·업로드 흐름은 [docs/backend/files.md](docs/backend/files.md).
+  - 먼저 업로드(`POST /common/files/images` 공개 uuid 주소 / `attachments` 비공개)하고 저장 시 연결한다. 저장 위치는 `FileStorage` 추상 클래스 뒤(`FILE_STORAGE=local|s3`, 개발은 로컬 `UPLOAD_ROOT=../uploads`, 운영은 S3). 경로 규칙·업로드 흐름은 [docs/backend/files.md](docs/backend/files.md).
 - 게시글 하위 리소스(댓글·첨부)의 경로는 `boards/:boardId/posts/:postId/...`로 통일하고, 권한은 `PostsService.checkPost`(URL의 게시판 권한 → 그 게시판의 글인지 확인)를 재사용한다.
 - 정기 작업(`@Cron`)은 그 일을 하는 서비스에 둔다(애드온이 꺼지면 함께 빠진다). 한눈에 보는 목록은 [docs/backend/cron-jobs.md](docs/backend/cron-jobs.md)이고, 새 작업을 추가하면 그 표도 고친다.
 - [R-DOC-04] API 문서는 Swagger(`/api/docs`): 새 라우트에는 `@ApiOperation`(한국어 summary), 컨트롤러에는 `@ApiTags`를 붙인다. 권한은 데코레이터에서 자동 표시. 규칙은 [docs/api.md](docs/api.md) 3장.

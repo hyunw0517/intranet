@@ -73,7 +73,7 @@ docker run --rm ghcr.io/hyunw0517/intranet-backend:local sh -c "whoami; ls -a /a
 ```powershell
 docker buildx build --platform linux/amd64 -t ghcr.io/hyunw0517/intranet-backend:local-amd64 --load backend
 ```
-- env 파일은 `intranet/env/intranet.backend.env`(git 제외). `.env`를 복사해 DB 호스트를 `infra-postgres18:5432`로 바꾼다. `UPLOAD_ROOT`·`TZ`는 compose가 정한다.
+- env 파일은 `intranet/env/intranet.backend.env`(git 제외). `.env`를 복사해 DB 호스트를 `infra-postgres18:5432`로 바꾼다. `TZ`·`FILE_STORAGE`는 compose가 정한다(운영은 S3, 로컬 시험은 `docker-compose.local.yaml`이 `FILE_STORAGE=local`·`UPLOAD_ROOT=/tmp/uploads`로 덮어써 컨테이너 안 임시 폴더에 쓴다).
 
 ```powershell
 docker compose -f docker-compose.prod.yaml -f docker-compose.local.yaml up -d

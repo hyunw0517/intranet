@@ -113,7 +113,7 @@ model Files {
 
 ```text
 intranet/uploads/                 (backend/.env UPLOAD_ROOT=../uploads, 상대 경로는 서버 실행 위치 backend 기준
-                                   · 코드 폴더 밖(데이터와 코드 분리, Docker 빌드 범위 밖) · git 제외 · 운영은 S3 예정)
+                                   · 코드 폴더 밖(데이터와 코드 분리, Docker 빌드 범위 밖) · git 제외 · 운영은 S3, 같은 key를 객체 키로 쓴다)
 ├── images/2026/11/<uuid>.png         본문 이미지 원본
 ├── thumbnails/2026/11/<uuid>.webp    썸네일 (원본과 같은 연·월, 같은 uuid)
 └── attachments/2026/11/<uuid>.pdf    첨부

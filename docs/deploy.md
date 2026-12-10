@@ -225,9 +225,9 @@ curl -fsSL -o ~/intranet/scripts/demo-reset.sh https://raw.githubusercontent.com
 chmod +x ~/intranet/scripts/demo-reset.sh
 ~/intranet/scripts/demo-reset.sh                 # 손으로 한 번 실행해 확인 ("초기화 완료")
 
-timedatectl | grep "Time zone"                   # 서버 시간대. EC2 Ubuntu 기본은 UTC
-crontab -e                                       # 아래 한 줄 추가 (UTC 19:00 = KST 04:00)
-# 0 19 * * * /home/ubuntu/intranet/scripts/demo-reset.sh >> /home/ubuntu/intranet/demo/reset.log 2>&1
+timedatectl | grep "Time zone"                   # Asia/Seoul (서버 시간대를 KST로 바꿨다. EC2 Ubuntu 기본은 UTC)
+crontab -e                                       # 아래 한 줄 추가 (매일 KST 04:00)
+# 0 4 * * * /home/ubuntu/intranet/scripts/demo-reset.sh >> /home/ubuntu/intranet/demo/reset.log 2>&1
 ```
 
 - 확인: `tail ~/intranet/demo/reset.log`, `crontab -l`

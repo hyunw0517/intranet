@@ -99,10 +99,13 @@ services:
   nginx:
     image: nginx:1.30-alpine # 안정(stable) 버전. 네이티브 모듈이 없어 alpine을 써도 된다
     ports:
-      - "80:80" # 443(HTTPS)은 도메인·인증서를 붙이는 서버 단계에서 추가
+      - "80:80"   # 80(HTTP)
+      - "443:443" # 443(HTTPS)
     volumes:
       # 이미지의 기본 설정(default.conf)을 우리 설정 폴더로 통째로 바꾼다. 읽기 전용
       - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro # 인증서. certbot이 /etc/letsencrypt/live/<도메인>에 심볼릭 링크를 둔다
+      - /var/www/certbot:/var/www/certbot:ro # 인증서 갱신용 웹루트. certbot이 /var/www/certbot/.well-known/acme-challenge에 파일을 둔다
     environment:
       TZ: Asia/Seoul
     depends_on:

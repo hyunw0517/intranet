@@ -16,7 +16,7 @@ export function ProjectNav() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="과제 관리" className="mb-6 flex gap-1 overflow-x-auto border-b">
+    <nav aria-label="과제 관리" className="mb-6 flex gap-1 border-b">
       {LINKS.map((link) => {
         const active = link.match(pathname);
         return (

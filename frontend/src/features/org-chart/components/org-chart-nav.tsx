@@ -14,7 +14,7 @@ export function OrgChartNav() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="조직도" className="mb-6 flex gap-1 overflow-x-auto border-b">
+    <nav aria-label="조직도" className="mb-6 flex gap-1 border-b">
       {LINKS.map((link) => {
         const active = pathname === link.href;
         return (

@@ -101,7 +101,10 @@ ssh -i "<키 파일 경로>\intranet-demo-key.pem" ubuntu@<서버 고정 IP>
 ├── db/init/01-create-app-db.sh   ← 저장소에서 받음 (DB 볼륨이 비어 있을 때 한 번만 실행)
 └── env/                          ← 서버에만 있음, git에 없음 (권한 600)
     ├── intranet.db.env           ← DB 슈퍼유저·앱 계정 비밀번호
-    └── intranet.backend.env      ← JWT 키, DATABASE_URL, S3_BUCKET, ADDONS 등
+    └── intranet.backend.env      ← JWT 키, DATABASE_URL, S3_BUCKET, ADDONS, PROTOCOL=https 등
+
+/etc/letsencrypt/                 ← 인증서 (certbot이 관리, nginx가 읽기 전용으로 연결)
+/var/www/certbot/                 ← 인증서 발급·갱신 확인 파일 (webroot)
 ```
 
 - 소스 코드는 서버에 없다. 이미지는 GHCR에서 받는다.
@@ -152,7 +155,41 @@ curl -fsSL -o nginx/conf.d/intranet.conf      $BASE/nginx/conf.d/intranet.conf
 curl -fsSL -o db/init/01-create-app-db.sh     $BASE/db/init/01-create-app-db.sh
 ```
 
-nginx 설정만 바뀌었으면 `docker compose -f docker-compose.prod.yaml exec nginx nginx -s reload`로 충분하다.
+nginx 설정만 바뀌었으면 `nginx -t`로 검사한 뒤 reload로 충분하다. compose에서 nginx의 포트·볼륨이 바뀌었으면 컨테이너를 다시 만들어야 한다(`up -d nginx`).
+
+```bash
+docker compose -f docker-compose.prod.yaml exec nginx nginx -t          # 실패하면 reload하지 않는다 (지금 설정이 그대로 돈다)
+docker compose -f docker-compose.prod.yaml exec nginx nginx -s reload
+```
+
+`curl`이 받는 것은 서버 폴더의 파일뿐이다. 받은 뒤 `up -d`나 reload를 해야 컨테이너에 반영된다.
+
+### HTTPS 인증서 (Let's Encrypt)
+
+서버의 certbot이 webroot 방식으로 받는다. nginx가 컨테이너라 certbot의 nginx 플러그인은 쓰지 않고, 인증서만 받아 nginx 설정(`intranet.conf`)에 경로를 직접 적었다.
+
+- 인증서 하나에 `intranet.hyunwlab.com`·`hyunwlab.com`이 함께 들어 있다: `/etc/letsencrypt/live/intranet.hyunwlab.com/`
+- 갱신은 certbot 설치 때 생긴 systemd 타이머가 한다(만료 30일 전). 갱신 뒤 nginx reload는 deploy hook(`/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh`)이 한다.
+- 80번은 `/.well-known/acme-challenge/`만 응답하고 나머지는 HTTPS로 보낸다. 이 경로를 지우면 갱신이 실패한다.
+
+```bash
+sudo certbot certificates                       # 인증서 도메인·만료일
+systemctl list-timers | grep certbot            # 자동 갱신 타이머
+sudo certbot renew --dry-run                    # 갱신 시험 (deploy hook은 실행하지 않는다)
+sudo /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh   # hook만 따로 시험
+```
+
+처음 발급(한 번만):
+
+```bash
+sudo apt install -y certbot && sudo mkdir -p /var/www/certbot
+# nginx에 acme-challenge 경로·/var/www/certbot 볼륨이 들어간 설정으로 up -d nginx 한 뒤
+sudo certbot certonly --webroot -w /var/www/certbot \
+  -d intranet.hyunwlab.com -d hyunwlab.com --email <알림 메일> --agree-tos --no-eff-email
+# 그다음 443 설정을 받고 reload, env의 PROTOCOL=https → up -d intranet-backend, deploy hook 만들기
+```
+
+인증서 없이 443 설정을 먼저 넣으면 nginx가 시작하지 못하므로, 순서는 "80에 인증 경로 → 발급 → 443 설정"이다.
 
 ### 다시 띄우기·재부팅
 
@@ -178,6 +215,7 @@ sudo reboot                                                            # 서버 
 |---|---|
 | v1.0.0 | 이미지만 올림(서버 배포 전) |
 | v1.0.1 | S3 사용. 서버 env에 `S3_BUCKET` 추가, EC2에 IAM 역할 연결(그 버킷의 Put·Get·Delete + `ListBucket`). DB를 같은 서버의 `intranet-db` 컨테이너로(서버에 `db/init` 폴더와 `env/intranet.db.env` 필요, `DATABASE_URL` 호스트는 `intranet-db:5432`). **2026-12-10 첫 서버 배포.** 첫 슈퍼관리자는 SQL로 한 명 넣었다 |
+| v1.0.1 (설정만) | **2026-12-11 HTTPS.** 이미지는 그대로, compose(443 포트, `/etc/letsencrypt`·`/var/www/certbot` 볼륨)·nginx 설정을 다시 받고 `up -d nginx`. 서버에 certbot 설치·발급·deploy hook, env `PROTOCOL=https` 후 `up -d intranet-backend` (6장 "HTTPS 인증서") |
 
 ---
 

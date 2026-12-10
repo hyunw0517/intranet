@@ -289,6 +289,7 @@ sudo reboot                                                            # 서버 
 | v1.0.1 (설정만) | **2026-12-11 HTTPS.** 이미지는 그대로, compose(443 포트, `/etc/letsencrypt`·`/var/www/certbot` 볼륨)·nginx 설정을 다시 받고 `up -d nginx`. 서버에 certbot 설치·발급·deploy hook, env `PROTOCOL=https` 후 `up -d intranet-backend` (6장 "HTTPS 인증서") |
 | v1.0.1 (설정만) | **2026-12-11 운영 설정.** compose(로그 크기 제한, 메모리 제한, `nginx/auth` 볼륨)·nginx(`/api/docs` Basic 인증) 다시 받기 → 서버에 `nginx/auth/docs.htpasswd` 만들기 → `up -d`(로그·메모리 설정이 바뀌어 모든 컨테이너를 다시 만든다) → nginx reload (6장 "API 문서 계정") |
 | v1.0.2 | 감사 로그의 IP·접속 환경·변경 내용은 슈퍼관리자만(ADMIN 응답에서 뺌), 로그인 실패 요약에서 입력 사번 제외. 마이그레이션·env 변경 없음. 백엔드·프론트 둘 다 새 이미지. 데모는 반영 후 seed 변경(대표이사 전체 기능)을 SQL로 넣고 기준 덤프를 다시 뜬다 (2026-12-11). 같은 날 `scripts/deploy.sh`를 추가해 `deploy.sh v1.0.2`로 같은 버전 재배포를 시험했다. **다음 버전부터 서버 반영은 `deploy.sh <태그>`** |
+| v1.0.3 | 로그인 화면 배경(도시 사진 + 마우스 parallax)과 테마 버튼, 테마 기본값을 시스템 설정으로, 조직도·과제 관리 탭 줄 세로 스크롤바 제거(PR #29·#30). 프론트만 바뀜, 마이그레이션·env 변경 없음. `deploy.sh v1.0.3`으로 반영한 첫 버전 (2026-12-11) |
 
 ---
 

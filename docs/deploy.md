@@ -282,6 +282,7 @@ sudo reboot                                                            # 서버 
 | v1.0.1 | S3 사용. 서버 env에 `S3_BUCKET` 추가, EC2에 IAM 역할 연결(그 버킷의 Put·Get·Delete + `ListBucket`). DB를 같은 서버의 `intranet-db` 컨테이너로(서버에 `db/init` 폴더와 `env/intranet.db.env` 필요, `DATABASE_URL` 호스트는 `intranet-db:5432`). **2026-12-10 첫 서버 배포.** 첫 슈퍼관리자는 SQL로 한 명 넣었다 |
 | v1.0.1 (설정만) | **2026-12-11 HTTPS.** 이미지는 그대로, compose(443 포트, `/etc/letsencrypt`·`/var/www/certbot` 볼륨)·nginx 설정을 다시 받고 `up -d nginx`. 서버에 certbot 설치·발급·deploy hook, env `PROTOCOL=https` 후 `up -d intranet-backend` (6장 "HTTPS 인증서") |
 | v1.0.1 (설정만) | **2026-12-11 운영 설정.** compose(로그 크기 제한, 메모리 제한, `nginx/auth` 볼륨)·nginx(`/api/docs` Basic 인증) 다시 받기 → 서버에 `nginx/auth/docs.htpasswd` 만들기 → `up -d`(로그·메모리 설정이 바뀌어 모든 컨테이너를 다시 만든다) → nginx reload (6장 "API 문서 계정") |
+| v1.0.2 | 감사 로그의 IP·접속 환경·변경 내용은 슈퍼관리자만(ADMIN 응답에서 뺌), 로그인 실패 요약에서 입력 사번 제외. 마이그레이션·env 변경 없음. 백엔드·프론트 둘 다 새 이미지. 데모는 반영 후 seed 변경(대표이사 전체 기능)을 SQL로 넣고 기준 덤프를 다시 뜬다 (2026-12-11) |
 
 ---
 

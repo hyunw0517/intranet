@@ -31,7 +31,6 @@ git status   # 바뀐 파일이 없어야 한다. 스크립트는 지금 폴더�
 서버에 접속해 `~/intranet`에서 한다(접속·폴더 구성은 6장).
 
 1. 새 환경변수가 있으면 `env/intranet.backend.env`에 넣는다(`nano env/intranet.backend.env`).
-   이번 버전에서 compose 파일이나 nginx 설정이 바뀌었으면 그 파일도 새로 받는다(6장 "설정 파일 다시 받기").
 2. 이번 배포에 DB 마이그레이션이 있으면 DB를 어떻게 되돌릴지 정해 둔다. 마이그레이션은 자동으로 되돌아가지 않는다.
    - **데모**: 매일 복원하는 데모 덤프가 백업이다. 따로 뜨지 않는다. 대신 배포가 끝나면 새 스키마로 데모 덤프를 다시 떠야 한다(옛 덤프는 새 테이블 구조와 맞지 않음).
    - **실제 데이터가 있는 인스턴스**(친구용 등): 배포 전에 백업한다.
@@ -41,20 +40,18 @@ git status   # 바뀐 파일이 없어야 한다. 스크립트는 지금 폴더�
    docker compose -f docker-compose.prod.yaml exec -T intranet-db pg_dump -U intranet_user -d intranet -Fc > backup/intranet-$(date +%Y%m%d-%H%M).dump
    ```
 
-3. `docker-compose.prod.yaml`의 이미지 태그를 새 버전으로 바꾼다. 백엔드는 `intranet-migrate`와 `intranet-backend` 두 군데다.
+3. 배포 스크립트를 실행한다.
 
    ```bash
-   sed -i 's/:v1\.0\.1/:v1.0.2/g' docker-compose.prod.yaml   # 예: v1.0.1 → v1.0.2
-   grep -n "image:" docker-compose.prod.yaml
+   ~/intranet/scripts/deploy.sh v1.0.3
    ```
 
-4. 실행한다. 마지막 reload는 컨테이너가 새로 만들어져 주소가 바뀌었을 때 nginx가 다시 찾게 하는 것이다(빼면 502가 날 수 있다).
+[scripts/deploy.sh](../scripts/deploy.sh)가 하는 일:
 
-```bash
-docker compose -f docker-compose.prod.yaml pull
-docker compose -f docker-compose.prod.yaml up -d
-docker compose -f docker-compose.prod.yaml exec nginx nginx -s reload
-```
+- 그 **태그 시점**의 설정 파일(compose·nginx·`db/init`·데모 초기화 스크립트)을 GitHub에서 받는다. 이미지와 설정 버전이 항상 맞고, 예전 태그를 넣으면 그 버전으로 되돌아간다. 바꾸기 전 파일은 `.bak`으로 남긴다.
+- compose의 이미지 태그를 그 버전으로 바꾸고 `pull` → `up -d`(healthy까지 대기) → `nginx -t` → reload. reload는 컨테이너가 새로 만들어져 주소가 바뀌었을 때 nginx가 다시 찾게 하는 것이다(빼면 502가 날 수 있다).
+- 이미지가 GHCR에 없으면 `pull`에서 멈추고 컨테이너는 그대로다. 데모 초기화(cron)와 같은 잠금을 써서 겹쳐 실행되지 않는다.
+- 하지 않는 것: env 수정, DB 되돌리기, 스크립트 자신의 갱신(`deploy.sh`를 바꾸면 6장 "설정 파일 다시 받기"로 직접 받는다).
 
 DB 컨테이너가 준비되면 마이그레이션이 백엔드보다 먼저 자동으로 실행된다. DB 데이터는 볼륨에 있어 `up -d`로 컨테이너를 다시 만들어도 남는다(`down -v`는 데이터까지 지우니 쓰지 않는다).
 
@@ -99,6 +96,7 @@ ssh -i "<키 파일 경로>\intranet-demo-key.pem" ubuntu@<서버 고정 IP>
 ├── docker-compose.prod.yaml      ← 저장소에서 받음 (이미지 태그만 서버에서 고친다)
 ├── nginx/conf.d/intranet.conf    ← 저장소에서 받음
 ├── db/init/01-create-app-db.sh   ← 저장소에서 받음 (DB 볼륨이 비어 있을 때 한 번만 실행)
+├── scripts/deploy.sh             ← 저장소에서 받음 (배포: deploy.sh v1.0.3)
 ├── scripts/demo-reset.sh         ← 저장소에서 받음 (데모 매일 초기화, cron)
 ├── demo/                         ← 서버에만 있음: demo-base.dump(기준 덤프), reset.log
 ├── nginx/auth/docs.htpasswd      ← 서버에만 있음: API 문서 Basic 계정
@@ -157,6 +155,7 @@ npx prisma studio --port 5556
 | `nginx/conf.d/intranet.conf` | `nginx -t` → reload |
 | `db/init/01-create-app-db.sh` | DB 볼륨이 비어 있을 때만 실행되므로 평소엔 영향 없음 |
 | `scripts/demo-reset.sh` | 받은 뒤 `chmod +x` (다음 cron부터 적용) |
+| `scripts/deploy.sh` | 받은 뒤 `chmod +x`. 이 파일만 `deploy.sh`가 스스로 받지 않는다 |
 
 ```bash
 cd ~/intranet
@@ -165,7 +164,10 @@ curl -fsSL -o docker-compose.prod.yaml        $BASE/docker-compose.prod.yaml
 curl -fsSL -o nginx/conf.d/intranet.conf      $BASE/nginx/conf.d/intranet.conf
 curl -fsSL -o db/init/01-create-app-db.sh     $BASE/db/init/01-create-app-db.sh
 curl -fsSL -o scripts/demo-reset.sh           $BASE/scripts/demo-reset.sh && chmod +x scripts/demo-reset.sh
+curl -fsSL -o scripts/deploy.sh               $BASE/scripts/deploy.sh && chmod +x scripts/deploy.sh
 ```
+
+평소 배포에서는 `deploy.sh`가 위 파일(자신 제외)을 태그 기준으로 받으므로 따로 받을 필요가 없다. 위 명령은 `main`의 최신 파일을 직접 받을 때 쓴다.
 
 | 서버에서 만드는 파일 (저장소에 없음) | 만드는 곳 |
 |---|---|

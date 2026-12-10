@@ -29,8 +29,8 @@ import {
 const DRY_RUN = process.argv.includes('--dry-run');
 const RESET = process.argv.includes('--reset');
 
-// 기안자에서 제외: 2611001(휴가 화면 확인용 데이터가 있는 회원), 2610001·2610002(관리자 테스트 계정)
-const EXCLUDE_EMP_NOS = ['2611001', '2610001', '2610002'];
+// 기안자에서 제외: 202611001(휴가 화면 확인용 데이터가 있는 회원), 2610001·2610002(관리자 테스트 계정)
+const EXCLUDE_EMP_NOS = ['202611001', '2610001', '2610002'];
 
 const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),

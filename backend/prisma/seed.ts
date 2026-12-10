@@ -3,7 +3,7 @@
 // 미리 보기: npx tsx prisma/seed.ts --dry-run   (저장하지 않고 배정 결과와 집계만 출력)
 //
 // - 부서·직급·직책은 이미 DB에 등록된 데이터를 이름으로 찾아 배정한다. (조직 관리 화면에서 먼저 만들어 둘 것)
-// - 사번 EMP_NO_PREFIX + 001부터 순서대로 (예: 2611001 ~ 2611200). 이미 있는 사번은 건너뛰므로 여러 번 실행해도 중복되지 않는다.
+// - 사번 EMP_NO_PREFIX + 001부터 순서대로 (예: 202611001 ~ 202611200). 이미 있는 사번은 건너뛰므로 여러 번 실행해도 중복되지 않는다.
 // - 비밀번호는 모두 TEST_PASSWORD
 //
 // 배정 규칙 (실제 회사 구조에 맞춤)
@@ -19,7 +19,7 @@ import { PrismaClient, UserRole, UserStatus } from '../src/generated/prisma/clie
 
 const TEST_PASSWORD = '1q2w3e4r!!';
 const USER_COUNT = 200;
-const EMP_NO_PREFIX = '2611'; // 연도 2자리 + 월 2자리 (실행 날짜가 아니라 고정값: 다른 달에 다시 실행해도 같은 사번)
+const EMP_NO_PREFIX = '202611'; // 연도 4자리 + 월 2자리 (실행 날짜가 아니라 고정값: 다른 달에 다시 실행해도 같은 사번)
 const DRY_RUN = process.argv.includes('--dry-run');
 
 // 회장실·대표이사실은 하위 부서가 없지만 팀이 아니므로 이름으로 구분한다.

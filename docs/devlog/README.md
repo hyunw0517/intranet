@@ -76,3 +76,4 @@
 - 2026-12-09 · 관리자 화면 구분 · S3 파일 저장소 · 다운로드 중단 시 스트림 정리
 - 2026-12-10 · 운영 DB를 RDS 대신 EC2 안의 PostgreSQL 컨테이너로
 - 2026-12-11 · 데모 seed 보강 · 시설 예약 seed · 견적 결재 문서
+- 2026-12-11 · HTTPS 적용 · Let's Encrypt webroot · HTTP → HTTPS 이동

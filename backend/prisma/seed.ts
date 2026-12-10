@@ -3,8 +3,10 @@
 // 미리 보기: npx tsx prisma/seed.ts --dry-run   (저장하지 않고 배정 결과와 집계만 출력)
 //
 // - 부서·직급·직책은 이미 DB에 등록된 데이터를 이름으로 찾아 배정한다. (조직 관리 화면에서 먼저 만들어 둘 것)
-// - 사번 EMP_NO_PREFIX + 001부터 순서대로 (예: 202611001 ~ 202611200). 이미 있는 사번은 건너뛰므로 여러 번 실행해도 중복되지 않는다.
-// - 비밀번호는 모두 TEST_PASSWORD
+// - 사번 EMP_NO_PREFIX + 001부터 순서대로 (예: 202611001 ~ 202611200). 이미 있는 사번은 새로 만들지 않으므로 여러 번 실행해도 중복되지 않는다.
+// - 비밀번호는 `[사번]!@#$` (데모에서 공개하는 체험 계정 규칙). 이미 있는 seed 회원도 실행할 때마다 이 규칙으로 다시 맞춘다.
+// - 관리자 역할·기능은 ADMIN_ASSIGNMENTS(부서 + 직책)로 정한다. 이미 있는 seed 회원도 실제 소속 기준으로 다시 맞춘다.
+//   seed 밖의 회원(슈퍼관리자 등)은 건드리지 않는다.
 //
 // 배정 규칙 (실제 회사 구조에 맞춤)
 // - 회장·사장 등 핵심 인물은 한 명씩만. seed 밖의 회원이 이미 그 직급이면 새로 만들지 않는다.
@@ -15,10 +17,21 @@
 import 'dotenv/config';
 import * as bcrypt from 'bcrypt';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient, UserRole, UserStatus } from '../src/generated/prisma/client';
+import { AdminPermission, PrismaClient, UserRole, UserStatus } from '../src/generated/prisma/client';
 
-const TEST_PASSWORD = '1q2w3e4r!!';
+const passwordOf = ( empNo: string ) => `${empNo}!@#$`;
 const USER_COUNT = 200;
+
+// 관리자 자리: 이 부서에 이 직책으로 소속된 재직 회원을 ADMIN으로 하고 기능을 준다(여러 자리에 해당하면 기능을 합친다).
+// 기능마다 한 명 이상 두어, 관리자 계정마다 자기 기능 화면만 보이는지 확인할 수 있게 한다.
+const ADMIN_ASSIGNMENTS: { department: string; jobTitle: string; permissions: AdminPermission[] }[] = [
+    { department: '경영지원본부', jobTitle: '본부장', permissions: [ AdminPermission.USERS, AdminPermission.ORGANIZATION, AdminPermission.LEAVES ] },
+    { department: '인사팀', jobTitle: '팀장', permissions: [ AdminPermission.USERS, AdminPermission.LEAVES ] },
+    { department: '총무팀', jobTitle: '팀장', permissions: [ AdminPermission.FACILITIES, AdminPermission.RESERVATIONS, AdminPermission.BOARDS ] },
+    { department: '경영기획팀', jobTitle: '팀장', permissions: [ AdminPermission.APPROVAL_LINES ] },
+    { department: '사업기획팀', jobTitle: '팀장', permissions: [ AdminPermission.PROJECTS ] },
+    { department: '정보보안팀', jobTitle: '팀장', permissions: [ AdminPermission.AUDIT ] },
+];
 const EMP_NO_PREFIX = '202611'; // 연도 4자리 + 월 2자리 (실행 날짜가 아니라 고정값: 다른 달에 다시 실행해도 같은 사번)
 const DRY_RUN = process.argv.includes('--dry-run');
 
@@ -206,6 +219,8 @@ async function main(){
         ...requiredPositions.filter( ( name ) => !positionId.has( name ) ).map( ( name ) => `직급 ${name}` ),
         ...requiredJobTitles.filter( ( name ) => !jobTitleId.has( name ) ).map( ( name ) => `직책 ${name}` ),
         ...EXECUTIVE_OFFICES.filter( ( name ) => !departments.some( ( d ) => d.name === name ) ).map( ( name ) => `부서 ${name}` ),
+        ...ADMIN_ASSIGNMENTS.filter( ( a ) => !departments.some( ( d ) => d.name === a.department ) ).map( ( a ) => `부서 ${a.department}` ),
+        ...ADMIN_ASSIGNMENTS.filter( ( a ) => !jobTitleId.has( a.jobTitle ) ).map( ( a ) => `직책 ${a.jobTitle}` ),
     ];
     if( missing.length > 0 ){
         throw new Error(`조직 데이터에 없는 이름이 있습니다: ${[ ...new Set( missing ) ].join(', ')}`);
@@ -305,9 +320,10 @@ async function main(){
     }
 
     // ── 저장
-    const passwordHash = await bcrypt.hash( TEST_PASSWORD, Number( process.env.HASH_ROUNDS ?? 10 ) );
+    const hashRounds = Number( process.env.HASH_ROUNDS ?? 10 );
     let created = 0;
     let skipped = 0;
+    const existingEmpNos = new Set<string>();
     const rows: string[] = [];
 
     for( const [ index, spec ] of specs.entries() ){
@@ -326,6 +342,7 @@ async function main(){
         });
 
         if( exists ){
+            existingEmpNos.add( empNo );
             skipped++;
             continue;
         }
@@ -355,6 +372,8 @@ async function main(){
             ? null
             : new Date( Math.min( Date.UTC( joinYear, joinMonth, joinDay ), Date.now() ) );
 
+        const password = await bcrypt.hash( passwordOf( empNo ), hashRounds );
+
         // 회원 + 소속을 함께 저장 (소속의 createdId는 관리자, 관리자가 없으면 본인)
         await prisma.$transaction( async ( tx ) => {
             const user = await tx.users.create({
@@ -362,7 +381,7 @@ async function main(){
                 data: {
                     empNo,
                     email: `${empNo}@test.local`,
-                    password: passwordHash,
+                    password,
                     name,
                     role: spec.role,
                     status: spec.status,
@@ -393,6 +412,74 @@ async function main(){
     console.log( '사번\t이름\t구분\t직급\t소속' );
     console.log( rows.join( '\n' ) );
 
+    // ── 비밀번호·관리자 역할 맞추기 (seed 회원 전체, 실제 소속 기준)
+    const seedUsers = await prisma.users.findMany({
+        select: {
+            id: true, empNo: true, name: true, role: true, status: true, adminPermissions: true,
+            departments: {
+                select: { department: { select: { name: true } }, jobTitle: { select: { name: true } } },
+                where: { deleted: false },
+            },
+        },
+        where: { empNo: { in: seedEmpNos }, deleted: false },
+        orderBy: { empNo: 'asc' },
+    });
+
+    // 저장하지 않는 미리 보기에서는 아직 없는 회원을 배정 목록(specs)으로 대신 본다
+    const targets = [
+        ...seedUsers.map( ( u ) => ({
+            ...u,
+            memberships: u.departments.map( ( d ) => ({ department: d.department.name, jobTitle: d.jobTitle?.name }) ),
+        }) ),
+        ...( DRY_RUN
+            ? specs.flatMap( ( spec, index ) => existingEmpNos.has( empNoOf( index ) ) ? [] : [ {
+                id: 0, empNo: empNoOf( index ), name: '(새 회원)', role: spec.role, status: spec.status, adminPermissions: [] as AdminPermission[],
+                memberships: spec.memberships.map( ( m ) => ({ department: departmentName.get( m.departmentId ), jobTitle: m.jobTitle }) ),
+            } ] )
+            : [] ),
+    ];
+
+    const adminRows: string[] = [];
+    const covered = new Set<AdminPermission>();
+    let synced = 0;
+    for( const user of targets ){
+        const matched = user.role === UserRole.GUEST || user.status !== UserStatus.ACTIVE
+            ? []
+            : ADMIN_ASSIGNMENTS.filter( ( a ) => user.memberships.some( ( m ) => m.department === a.department && m.jobTitle === a.jobTitle ) );
+        const permissions = Object.values( AdminPermission ).filter( ( p ) => matched.some( ( a ) => a.permissions.includes( p ) ) );
+        const role = user.role === UserRole.GUEST ? UserRole.GUEST : matched.length > 0 ? UserRole.ADMIN : UserRole.USER;
+
+        if( role === UserRole.ADMIN ){
+            const where = matched.map( ( a ) => `${a.department} ${a.jobTitle}` ).join( ' + ' );
+            adminRows.push( `${user.empNo}\t${user.name}\t${where}\t${permissions.join( ', ' )}` );
+            permissions.forEach( ( p ) => covered.add( p ) );
+        }
+
+        if( DRY_RUN ) continue;
+
+        const roleChanged = user.role !== role || user.adminPermissions.join() !== permissions.join();
+        // 이번 실행에서 만든 회원은 이미 규칙대로 저장했으므로 비밀번호를 다시 만들지 않는다
+        const resetPassword = existingEmpNos.has( user.empNo );
+        if( !roleChanged && !resetPassword ) continue;
+
+        await prisma.users.update({
+            where: { id: user.id },
+            data: {
+                role,
+                adminPermissions: permissions,
+                ...( resetPassword ? { password: await bcrypt.hash( passwordOf( user.empNo ), hashRounds ) } : {} ),
+                // 역할이 바뀌면 이미 발급된 토큰의 권한 정보가 낡으므로 기존 로그인을 끊는다
+                ...( roleChanged ? { tokenVersion: { increment: 1 } } : {} ),
+            },
+        });
+        synced++;
+    }
+
+    console.log( '\n[관리자 배정] 사번\t이름\t자리\t기능' );
+    console.log( adminRows.join( '\n' ) || '없음' );
+    const uncovered = Object.values( AdminPermission ).filter( ( p ) => !covered.has( p ) );
+    console.log( '[관리자 배정] 담당자가 없는 기능:', uncovered.join( ', ' ) || '없음' );
+
     // 집계: 직급 분포, 팀별 팀장 수 (seed 밖의 기존 팀장 포함)
     const positionCount = new Map<string, number>();
     for( const spec of specs ){
@@ -413,7 +500,7 @@ async function main(){
 
     console.log( DRY_RUN
         ? `\n[미리 보기] 저장하지 않음. 생성 예정 ${rows.length}명, 이미 있음 ${skipped}명`
-        : `\n생성 ${created}명, 이미 있어 건너뜀 ${skipped}명 (비밀번호: ${TEST_PASSWORD})` );
+        : `\n생성 ${created}명, 이미 있음 ${skipped}명, 비밀번호·역할을 다시 맞춤 ${synced}명 (비밀번호: [사번]!@#$)` );
 }
 
 main()

@@ -34,7 +34,7 @@
 ## 4. standalone 출력
 
 - `next start`는 `node_modules` 전체가 필요하다. `output: "standalone"`이면 `next build`가 실제로 쓰는 파일만 추적해 `.next/standalone`(최소 `server.js` + 필요한 `node_modules` 일부)에 모은다. 그래서 백엔드의 `prod-deps` 단계가 없다.
-- `.next/static`(JS·CSS 묶음)과 `public`은 standalone에 들어가지 않아 Dockerfile에서 따로 복사한다(설치된 Next 문서 `node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/output.md`). 지금은 `public` 폴더가 없어서 `.next/static`만 복사한다. `public`이 생기면 Dockerfile의 주석 줄을 살린다.
+- `.next/static`(JS·CSS 묶음)과 `public`은 standalone에 들어가지 않아 Dockerfile에서 따로 복사한다(설치된 Next 문서 `node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/output.md`). `public`은 로그인 배경 이미지(`public/images/auth/`, [fe-22-auth-background.md](fe-22-auth-background.md))가 생기면서 함께 복사한다.
 - 실행은 `node server.js`. 포트는 `PORT`(3000), 받는 주소는 `HOSTNAME`이다.
 
 ## 5. 이 프로젝트에서 챙긴 것

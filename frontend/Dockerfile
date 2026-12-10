@@ -29,7 +29,7 @@ ENV NODE_ENV=production \
 # node 사용자 소유로 복사한다(실행 중 .next/cache에 쓴다).
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
-# public 폴더가 생기면 여기에 추가: COPY --from=build --chown=node:node /app/public ./public
+COPY --from=build --chown=node:node /app/public ./public
 
 USER node
 EXPOSE 3000

@@ -149,14 +149,30 @@ npx prisma studio --port 5556
 
 ### 설정 파일 다시 받기
 
-compose 파일·nginx 설정이 바뀐 버전일 때. 받은 뒤 이미지 태그를 다시 맞춘다(3장 3번).
+서버의 파일은 두 종류다. **저장소에 있는 파일**은 GitHub에서 `curl`로 받고, **저장소에 없는 파일**(비밀값·인증서·데이터)은 서버에서 만든다. 받은 뒤 이미지 태그를 다시 맞춘다(3장 3번).
+
+| 저장소에서 받는 파일 | 바뀌면 |
+|---|---|
+| `docker-compose.prod.yaml` | 태그 확인 → `up -d` |
+| `nginx/conf.d/intranet.conf` | `nginx -t` → reload |
+| `db/init/01-create-app-db.sh` | DB 볼륨이 비어 있을 때만 실행되므로 평소엔 영향 없음 |
+| `scripts/demo-reset.sh` | 받은 뒤 `chmod +x` (다음 cron부터 적용) |
 
 ```bash
+cd ~/intranet
 BASE=https://raw.githubusercontent.com/hyunw0517/intranet/main
 curl -fsSL -o docker-compose.prod.yaml        $BASE/docker-compose.prod.yaml
 curl -fsSL -o nginx/conf.d/intranet.conf      $BASE/nginx/conf.d/intranet.conf
 curl -fsSL -o db/init/01-create-app-db.sh     $BASE/db/init/01-create-app-db.sh
+curl -fsSL -o scripts/demo-reset.sh           $BASE/scripts/demo-reset.sh && chmod +x scripts/demo-reset.sh
 ```
+
+| 서버에서 만드는 파일 (저장소에 없음) | 만드는 곳 |
+|---|---|
+| `env/intranet.db.env`, `env/intranet.backend.env` | 처음 서버를 만들 때 (`docs/design/need_list.md`, 비공개) |
+| `nginx/auth/docs.htpasswd` | 아래 "API 문서 계정" |
+| `demo/demo-base.dump` | 아래 "데모 매일 초기화" |
+| `/etc/letsencrypt/` (인증서), crontab | 아래 "HTTPS 인증서", "데모 매일 초기화" |
 
 nginx 설정만 바뀌었으면 `nginx -t`로 검사한 뒤 reload로 충분하다. compose에서 nginx의 포트·볼륨이 바뀌었으면 컨테이너를 다시 만들어야 한다(`up -d nginx`).
 

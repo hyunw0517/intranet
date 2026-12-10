@@ -99,6 +99,9 @@ ssh -i "<키 파일 경로>\intranet-demo-key.pem" ubuntu@<서버 고정 IP>
 ├── docker-compose.prod.yaml      ← 저장소에서 받음 (이미지 태그만 서버에서 고친다)
 ├── nginx/conf.d/intranet.conf    ← 저장소에서 받음
 ├── db/init/01-create-app-db.sh   ← 저장소에서 받음 (DB 볼륨이 비어 있을 때 한 번만 실행)
+├── scripts/demo-reset.sh         ← 저장소에서 받음 (데모 매일 초기화, cron)
+├── demo/                         ← 서버에만 있음: demo-base.dump(기준 덤프), reset.log
+├── nginx/auth/docs.htpasswd      ← 서버에만 있음: API 문서 Basic 계정
 └── env/                          ← 서버에만 있음, git에 없음 (권한 600)
     ├── intranet.db.env           ← DB 슈퍼유저·앱 계정 비밀번호
     └── intranet.backend.env      ← JWT 키, DATABASE_URL, S3_BUCKET, ADDONS, PROTOCOL=https 등
@@ -201,6 +204,35 @@ printf 'docs:%s\n' "$(openssl passwd -apr1)" > ~/intranet/nginx/auth/docs.htpass
 chmod 644 ~/intranet/nginx/auth/docs.htpasswd     # nginx 워커(nginx 사용자)가 읽어야 한다
 docker compose -f docker-compose.prod.yaml exec nginx nginx -s reload
 ```
+
+### 데모 매일 초기화
+
+체험 계정 비밀번호를 공개하므로, 매일 새벽 기준 덤프(`demo/demo-base.dump`)로 DB를 되돌린다. [scripts/demo-reset.sh](../scripts/demo-reset.sh)가 백엔드 정지 → 한 트랜잭션으로 복원(실패하면 롤백) → 백엔드 시작 → nginx reload를 한다. 모든 사용자가 로그아웃된다.
+
+기준 덤프 만들기(보여 줄 데이터를 바꿀 때마다 다시 뜬다. 로그인 세션은 빼고 뜬다):
+
+```bash
+cd ~/intranet && mkdir -p demo && umask 077
+docker compose -f docker-compose.prod.yaml exec -T intranet-db \
+  pg_dump -U intranet_user -d intranet -Fc --exclude-table-data=auth_session_model > demo/demo-base.dump
+```
+
+스크립트 받기와 등록(처음 한 번):
+
+```bash
+mkdir -p ~/intranet/scripts
+curl -fsSL -o ~/intranet/scripts/demo-reset.sh https://raw.githubusercontent.com/hyunw0517/intranet/main/scripts/demo-reset.sh
+chmod +x ~/intranet/scripts/demo-reset.sh
+~/intranet/scripts/demo-reset.sh                 # 손으로 한 번 실행해 확인 ("초기화 완료")
+
+timedatectl | grep "Time zone"                   # 서버 시간대. EC2 Ubuntu 기본은 UTC
+crontab -e                                       # 아래 한 줄 추가 (UTC 19:00 = KST 04:00)
+# 0 19 * * * /home/ubuntu/intranet/scripts/demo-reset.sh >> /home/ubuntu/intranet/demo/reset.log 2>&1
+```
+
+- 확인: `tail ~/intranet/demo/reset.log`, `crontab -l`
+- 날짜가 실행 시각 기준인 데이터(게시글 최근 30일, 채팅 최근 90일)는 덤프를 뜬 날에 고정된다. 오래되면 로컬에서 seed를 다시 돌려 덤프를 새로 뜬다.
+- 그날 올린 파일은 S3에 남는다(DB 행만 사라진다).
 
 ### 로그·메모리
 

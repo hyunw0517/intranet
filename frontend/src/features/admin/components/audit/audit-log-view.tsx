@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useEnabledAddons } from "@/features/addon/hooks/use-addons";
 import { useAuditLogs } from "@/features/dashboard/hooks/use-dashboard";
+import { useAuth } from "@/providers/auth-provider";
 import { formatDateTime } from "@/lib/format";
 import type { AuditLogQuery } from "@/services/api/audit-logs";
 import {
@@ -175,6 +176,10 @@ function AuditFilters({ onSearch }: { onSearch: (filters: AuditLogQuery) => void
 }
 
 function AuditDetailDialog({ log, onClose }: { log: AuditLog | null; onClose: () => void }) {
+  // IP·접속 환경·변경 내용은 서버가 슈퍼관리자에게만 준다(AUDIT 관리자 응답에는 없다)
+  const { user } = useAuth();
+  const canSeeDetail = user?.role === "SUPER_ADMIN";
+
   return (
     <Dialog open={log !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-2xl">
@@ -188,18 +193,24 @@ function AuditDetailDialog({ log, onClose }: { log: AuditLog | null; onClose: ()
             <DetailRow label="행동" value={AUDIT_ACTION_LABEL[log.actionType]} />
             <DetailRow label="대상" value={targetLabel(log)} />
             <DetailRow label="내용" value={log.content ?? "-"} />
-            <DetailRow label="IP" value={log.ipAddress ?? "-"} />
-            <DetailRow label="접속 환경" value={log.userAgent ?? "-"} />
-            <div className="grid min-w-0 gap-1">
-              <dt className="text-muted-foreground">변경 내용</dt>
-              <dd className="min-w-0">
-                {log.detail === null ? (
-                  "-"
-                ) : (
-                  <pre className="max-h-64 overflow-auto rounded-md bg-muted p-3 text-xs">{JSON.stringify(log.detail, null, 2)}</pre>
-                )}
-              </dd>
-            </div>
+            {canSeeDetail ? (
+              <>
+                <DetailRow label="IP" value={log.ipAddress ?? "-"} />
+                <DetailRow label="접속 환경" value={log.userAgent ?? "-"} />
+                <div className="grid min-w-0 gap-1">
+                  <dt className="text-muted-foreground">변경 내용</dt>
+                  <dd className="min-w-0">
+                    {log.detail === null || log.detail === undefined ? (
+                      "-"
+                    ) : (
+                      <pre className="max-h-64 overflow-auto rounded-md bg-muted p-3 text-xs">{JSON.stringify(log.detail, null, 2)}</pre>
+                    )}
+                  </dd>
+                </div>
+              </>
+            ) : (
+              <p className="rounded-md bg-muted p-3 text-muted-foreground">IP·접속 환경·변경 내용은 슈퍼관리자만 볼 수 있습니다.</p>
+            )}
           </dl>
         )}
       </DialogContent>

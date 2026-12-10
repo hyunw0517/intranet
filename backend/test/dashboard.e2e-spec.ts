@@ -55,7 +55,8 @@ describe('대시보드 API', () => {
                 { targetType: AuditTargetType.BOARD, actionType: AuditActionType.CREATE, createdId: member.id, createdAt: new Date( '2026-11-09T14:59:00Z' ) },  // KST 11/09 23:59
                 { targetType: AuditTargetType.FACILITY, actionType: AuditActionType.UPDATE, createdId: member.id, createdAt: new Date( '2026-11-09T15:00:00Z' ) },  // KST 11/10 00:00
                 { targetType: AuditTargetType.PROJECT, actionType: AuditActionType.DELETE, createdId: member.id, createdAt: new Date( '2026-11-10T01:00:00Z' ) },   // 꺼진 애드온
-                { targetType: null, actionType: AuditActionType.LOGIN_FAILED, createdAt: new Date( '2026-11-10T14:59:00Z' ) },                                       // KST 11/10 23:59, 대상 없음
+                { targetType: null, actionType: AuditActionType.LOGIN_FAILED, createdAt: new Date( '2026-11-10T14:59:00Z' ),                                         // KST 11/10 23:59, 대상 없음
+                    content: '로그인 실패', ipAddress: '203.0.113.7', userAgent: 'e2e-agent', detail: { empNo: 'nobody' } },
                 { targetType: AuditTargetType.USER, actionType: AuditActionType.LOGIN, createdId: auditAdmin.id, createdAt: new Date( '2026-11-10T15:00:00Z' ) },    // KST 11/11 00:00
             ],
         });
@@ -75,6 +76,18 @@ describe('대시보드 API', () => {
 
         it('슈퍼관리자는 AUDIT 기능 지정 없이 조회한다', async () => {
             await http().get( '/common/audit-logs' ).set( auth( token.superAdmin ) ).expect( 200 );
+        });
+
+        it('IP·접속 환경·변경 내용은 슈퍼관리자에게만 준다 (AUDIT 관리자 응답에는 키가 없다)', async () => {
+            const byAdmin = ( await auditLogs( `actionType=${AuditActionType.LOGIN_FAILED}` ) ).data[0] as unknown as Record<string, unknown>;
+            const res = await http().get( `/common/audit-logs?actionType=${AuditActionType.LOGIN_FAILED}` ).set( auth( token.superAdmin ) ).expect( 200 );
+            const bySuper = ( res.body as AuditPage ).data[0] as unknown as Record<string, unknown>;
+
+            for ( const key of [ 'ipAddress', 'userAgent', 'detail' ] ) {
+                expect( byAdmin ).not.toHaveProperty( key );
+            }
+            expect( byAdmin ).toHaveProperty( 'content' );
+            expect( bySuper ).toMatchObject({ ipAddress: '203.0.113.7', userAgent: 'e2e-agent', detail: { empNo: 'nobody' } });
         });
 
         it('최신순으로 주고, 꺼진 애드온의 로그는 빼며, 대상이 없는 로그는 남긴다', async () => {

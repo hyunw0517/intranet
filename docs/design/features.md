@@ -56,7 +56,7 @@ ADMIN이 쓸 수 있는 관리자 기능을 슈퍼관리자가 회원별로 지�
 | `RESERVATIONS` | 예약 관리 | 남의 예약 수정·취소, 지난 예약 삭제 |
 | `APPROVAL_LINES` | 결재라인 관리자 | 위임 없이 모든 결재라인 관리, 모든 결재 문서 열람(전체 문서함), 결재자 교체 |
 | `LEAVES` | 연차 관리 | - |
-| `AUDIT` | 감사 로그, 관리자 대시보드의 최근 관리 활동 (2026-11-18 사용자 결정) | 감사 로그 조회(`GET /common/audit-logs`). 꺼진 애드온의 로그는 제외 |
+| `AUDIT` | 감사 로그, 관리자 대시보드의 최근 관리 활동 (2026-11-18 사용자 결정) | 감사 로그 조회(`GET /common/audit-logs`). 꺼진 애드온의 로그는 제외. **IP·접속 환경·변경 전후 값(`detail`)은 슈퍼관리자만** 받는다(ADMIN 응답에서는 조회 단계에서 뺀다, 2026-12-11 사용자 결정 — 데모 체험 계정에 AUDIT를 주면 다른 방문자의 IP가 보이므로) |
 
 - **저장**: `Users.adminPermissions AdminPermission[]`(기본 빈 배열). ADMIN만 값이 있고, 다른 권한으로 바뀌면 비운다. 애드온 기능 값(시설·예약·결재라인·연차)도 핵심 enum에 둔다(10.1 허용한 타협).
 - **판단 위치**: 권한은 access token payload(`perms`)에 넣는다. `RolesGuard`가 `@RequireAdmin(AdminPermission.X)`를 보고 판단한다(DB 조회 없음). 여러 관리자 화면이 같이 쓰는 조회(부서·직급·직책 목록, 시설 분류·시설 목록)는 `@RequireAdmin()`으로 ADMIN이면 기능과 관계없이 허용한다. 서비스 안의 판단은 `hasAdminPermission(user, X)`(`src/auth/util/admin-permission.util.ts`).

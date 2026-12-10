@@ -1,5 +1,6 @@
-// 휴가 mock 데이터 seed (개발용) - 올해 1월 1일 ~ 12월 31일, 실제 회사처럼 회원마다 연차·병가·공가 신청 + 결재 이력
+// 휴가 mock 데이터 seed (개발용) - 올해 1월 1일 ~ 다음 해 4월 30일, 실제 회사처럼 회원마다 연차·병가·공가 신청 + 결재 이력
 // 실행: npx tsx prisma/seed-leaves.ts              (회원 seed·조직·올해 연차 부여(LeaveGrant)가 있어야 한다)
+//   다음 해 1~4월 연차는 다음 해 부여 행이 있는 회원만 만든다(12월 연차 배치가 만든다). 없으면 그 기간은 공가만.
 // 미리 보기: npx tsx prisma/seed-leaves.ts --dry-run  (저장하지 않고 건수·상태·월별 분포만 출력)
 // 다시 만들기: npx tsx prisma/seed-leaves.ts --reset  (제외 회원을 뺀 모든 회원의 휴가 결재 문서를 지우고 새로 생성)
 //
@@ -13,10 +14,11 @@
 //   결재 이력(ApprovalDocumentHistory)과 단계별 처리 시각은 서비스 흐름과 같은 순서로 만든다.
 // - 알림·감사 로그는 만들지 않는다. (지난 일을 한꺼번에 넣는 데이터라 알림함이 넘치지 않게)
 // - --reset은 제외 회원을 뺀 모든 회원의 LEAVE 문서를 물리 삭제한다. (화면에서 직접 만든 휴가 문서도 지워진다)
+//   그 문서를 가리키는 알림·감사 로그(대상 APPROVAL)도 함께 지운다.
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
-    ApprovalDocumentType, ApprovalStatus, ApprovalStepStatus, LeaveType, LeaveUnit, PrismaClient, UserRole, UserStatus,
+    ApprovalDocumentType, ApprovalStatus, ApprovalStepStatus, AuditTargetType, LeaveType, LeaveUnit, NotificationTargetType, PrismaClient, UserRole, UserStatus,
 } from '../src/generated/prisma/client';
 import { ApproversService } from '../src/approvals/approvers.service';
 import { kstDateString } from '../src/common/util/date.util';
@@ -29,8 +31,8 @@ import {
 const DRY_RUN = process.argv.includes('--dry-run');
 const RESET = process.argv.includes('--reset');
 
-// 기안자에서 제외: 202611001(휴가 화면 확인용 데이터가 있는 회원), 2610001·2610002(관리자 테스트 계정)
-const EXCLUDE_EMP_NOS = ['202611001', '2610001', '2610002'];
+// 기안자에서 제외: 202611001(휴가 화면 확인용 데이터가 있는 회원), 202610001·202610002(관리자 테스트 계정)
+const EXCLUDE_EMP_NOS = ['202611001', '202610001', '202610002'];
 
 const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -51,9 +53,12 @@ const pick = <T>( list: readonly T[] ): T => list[ Math.floor( random() * list.l
 const NOW = new Date();
 const TODAY = kstDateString( NOW );
 const YEAR = Number( TODAY.slice( 0, 4 ) );
+const NEXT_YEAR = YEAR + 1;
+const YEAR_END = `${YEAR}-12-31`;
+const END_DATE = `${NEXT_YEAR}-04-30`; // 데모를 한동안 띄워 두어도 앞으로의 휴가가 보이게
 const HOUR = 60 * 60 * 1000;
 
-// 2026년 공휴일·대체공휴일 (주말과 겹치는 날은 생략) - 다른 해에 실행하면 이 목록을 바꾼다
+// 2026년 ~ 2027년 4월 공휴일·대체공휴일 (주말과 겹치는 날은 생략) - 다른 해에 실행하면 이 목록을 바꾼다
 const HOLIDAYS = new Set([
     '2026-01-01',
     '2026-02-16', '2026-02-17', '2026-02-18', // 설날
@@ -66,6 +71,9 @@ const HOLIDAYS = new Set([
     '2026-10-05', // 개천절 대체
     '2026-10-09', // 한글날
     '2026-12-25',
+    '2027-01-01',
+    '2027-02-08', '2027-02-09', // 설날 + 대체
+    '2027-03-01',
 ]);
 
 const pad = ( n: number ) => String( n ).padStart( 2, '0' );
@@ -78,7 +86,10 @@ const weekday = ( date: string ) => new Date( `${date}T00:00:00Z` ).getUTCDay();
 const isWorkday = ( date: string ) => weekday( date ) !== 0 && weekday( date ) !== 6 && !HOLIDAYS.has( date );
 
 const WORKDAYS: string[] = [];
-for ( let d = `${YEAR}-01-01`; d <= `${YEAR}-12-31`; d = addDays( d, 1 ) ) if ( isWorkday( d ) ) WORKDAYS.push( d );
+for ( let d = `${YEAR}-01-01`; d <= END_DATE; d = addDays( d, 1 ) ) if ( isWorkday( d ) ) WORKDAYS.push( d );
+const THIS_YEAR_WORKDAYS = WORKDAYS.filter( ( d ) => d <= YEAR_END );
+const NEXT_YEAR_WORKDAYS = WORKDAYS.filter( ( d ) => d > YEAR_END );
+const yearOf = ( date: string ) => Number( date.slice( 0, 4 ) );
 
 // KST 날짜 + 시각 → Date
 const kst = ( date: string, minutes: number ) => new Date( `${date}T${pad( Math.floor( minutes / 60 ) )}:${pad( minutes % 60 )}:00+09:00` );
@@ -120,6 +131,7 @@ interface Member {
     departmentId: number;
     isLeader: boolean;
     grantQuarters: number | null; // 올해 연차 부여 (행이 없으면 null → 연차 신청 안 함)
+    nextGrantQuarters: number | null; // 다음 해 연차 부여 (행이 없으면 null → 다음 해 연차 신청 안 함)
 }
 
 async function loadOrganization(){
@@ -172,21 +184,30 @@ interface Plan {
 // 회원별로 이미 잡은(결재 진행 중·승인) 휴가 - 서비스의 assertCanUse와 같은 검사
 class MemberBook {
     counted: LeavePeriod[] = [];
-    annualQuarters = 0;
+    private annual = new Map<number, number>(); // 연도 → 연차 사용(분기 단위). 잔여는 연도별 부여로 따로 센다
     constructor( readonly member: Member ){}
+
+    annualUsed( year: number ){
+        return this.annual.get( year ) ?? 0;
+    }
+
+    private grantOf( year: number ){
+        return ( year === YEAR ? this.member.grantQuarters : year === NEXT_YEAR ? this.member.nextGrantQuarters : null ) ?? 0;
+    }
 
     canUse( p: LeavePeriod ){
         if ( p.startDate < this.member.joinAt ) return false;
         const others = this.counted.filter( ( o ) => o.startDate <= p.endDate && p.startDate <= o.endDate );
         if ( findTimeConflict( p, others ) ) return false;
         if ( findOverbookedDate( p, others ) ) return false;
-        if ( p.type === LeaveType.ANNUAL && this.annualQuarters + p.quarters > ( this.member.grantQuarters ?? 0 ) ) return false;
+        const year = yearOf( p.startDate );
+        if ( p.type === LeaveType.ANNUAL && this.annualUsed( year ) + p.quarters > this.grantOf( year ) ) return false;
         return true;
     }
 
     add( p: LeavePeriod ){
         this.counted.push( p );
-        if ( p.type === LeaveType.ANNUAL ) this.annualQuarters += p.quarters;
+        if ( p.type === LeaveType.ANNUAL ) this.annual.set( yearOf( p.startDate ), this.annualUsed( yearOf( p.startDate ) ) + p.quarters );
     }
 
     // 진행 중·승인 상태로 들어가는 신청만 장부에 넣는다 (임시저장·반려·회수는 검사·잔여에 안 들어감)
@@ -309,10 +330,10 @@ function buildPlans( members: Member[], org: Awaited<ReturnType<typeof loadOrgan
         }
 
         // ④ 나머지: 하루·이틀·반차·반반차를 연중 고르게 (목표 사용량까지)
-        for ( let tries = 0; tries < 80 && book.annualQuarters < target; tries++ ) {
+        for ( let tries = 0; tries < 80 && book.annualUsed( YEAR ) < target; tries++ ) {
             const r = random();
             const unit = r < 0.55 ? LeaveUnit.FULL : r < 0.9 ? LeaveUnit.HALF : LeaveUnit.QUARTER;
-            const candidates = WORKDAYS.filter( ( d ) => d >= member.joinAt );
+            const candidates = THIS_YEAR_WORKDAYS.filter( ( d ) => d >= member.joinAt );
             if ( candidates.length === 0 ) break;
             const start = pick( candidates );
             // 금요일·월요일 연차가 많도록
@@ -322,8 +343,24 @@ function buildPlans( members: Member[], org: Awaited<ReturnType<typeof loadOrgan
                 if ( range ) { push( annual( unit, range[0], range[1] ), 'annual' ); continue; }
             }
             const p = annual( unit, start );
-            if ( book.annualQuarters + p.quarters > target ) continue;
+            if ( book.annualUsed( YEAR ) + p.quarters > target ) continue;
             push( p, 'annual' );
+        }
+
+        // ④-2 다음 해 1~4월: 다음 해 부여의 15~30%만 미리 (연초라 많이 잡지 않는다)
+        const nextGrant = member.nextGrantQuarters ?? 0;
+        if ( nextGrant > 0 ) {
+            if ( chance( 0.15 ) ) push( annual( LeaveUnit.FULL, `${NEXT_YEAR}-02-05` ), 'bridge' ); // 2027 설 연휴 앞 금요일
+            const nextTarget = Math.floor( nextGrant * ( 0.15 + random() * 0.15 ) );
+            for ( let tries = 0; tries < 30 && book.annualUsed( NEXT_YEAR ) < nextTarget; tries++ ) {
+                const r = random();
+                const unit = r < 0.55 ? LeaveUnit.FULL : r < 0.9 ? LeaveUnit.HALF : LeaveUnit.QUARTER;
+                const start = pick( NEXT_YEAR_WORKDAYS );
+                if ( unit === LeaveUnit.FULL && ![ 1, 5 ].includes( weekday( start ) ) && chance( 0.4 ) ) continue;
+                const p = annual( unit, start );
+                if ( book.annualUsed( NEXT_YEAR ) + p.quarters > nextTarget ) continue;
+                push( p, 'annual' );
+            }
         }
 
         // ⑤ 병가 (회원의 20%, 하루~이틀 또는 반차) - 대부분 당일·사후 신청
@@ -453,7 +490,7 @@ async function main(){
         select: {
             id: true, empNo: true, name: true, joinAt: true,
             departments: { where: { isPrimary: true, deleted: false, department: { deleted: false } }, select: { departmentId: true, jobTitle: { select: { name: true } } }, take: 1 },
-            leaveGrants: { where: { year: YEAR }, select: { baseDays: true, permanentDays: true, adjustDays: true } },
+            leaveGrants: { where: { year: { in: [ YEAR, NEXT_YEAR ] } }, select: { year: true, baseDays: true, permanentDays: true, adjustDays: true } },
         },
         orderBy: { empNo: 'asc' },
     });
@@ -461,18 +498,24 @@ async function main(){
     const members: Member[] = users
         .filter( ( u ) => u.departments.length > 0 )
         .map( ( u ) => {
-            const g = u.leaveGrants[0];
+            const quartersOf = ( year: number ) => {
+                const g = u.leaveGrants.find( ( x ) => x.year === year );
+                return g ? daysToQuarters( g.baseDays ) + daysToQuarters( g.permanentDays ) + daysToQuarters( g.adjustDays ) : null;
+            };
             const joinAt = u.joinAt!.toISOString().slice( 0, 10 );
             return {
                 id: u.id, empNo: u.empNo, name: u.name,
                 joinAt: joinAt < `${YEAR}-01-01` ? `${YEAR}-01-01` : joinAt,
                 departmentId: u.departments[0].departmentId,
                 isLeader: LEADER_TITLES.includes( u.departments[0].jobTitle?.name ?? '' ),
-                grantQuarters: g ? daysToQuarters( g.baseDays ) + daysToQuarters( g.permanentDays ) + daysToQuarters( g.adjustDays ) : null,
+                grantQuarters: quartersOf( YEAR ),
+                nextGrantQuarters: quartersOf( NEXT_YEAR ),
             };
         });
     const noGrant = members.filter( ( m ) => m.grantQuarters === null );
     if ( noGrant.length > 0 ) console.log( `올해 연차 부여 행이 없는 회원 ${noGrant.length}명은 연차 없이 병가·공가만 만든다: ${noGrant.map( ( m ) => m.empNo ).join( ', ' )}` );
+    const noNextGrant = members.filter( ( m ) => m.nextGrantQuarters === null );
+    if ( noNextGrant.length > 0 ) console.log( `${NEXT_YEAR}년 연차 부여 행이 없는 회원 ${noNextGrant.length}명은 ${NEXT_YEAR}년 1~4월 연차를 만들지 않는다` );
 
     const org = await loadOrganization();
     const plans = buildPlans( members, org );
@@ -490,9 +533,9 @@ async function main(){
     console.log( '상태별', Object.fromEntries( byStatus ) );
     console.log( '유형/단위별', Object.fromEntries( byType ) );
     console.log( '월별 승인 일수', Object.fromEntries( [ ...byMonth ].sort() ) );
-    const usage = members.map( ( m ) => ({ m, used: plans.filter( ( p ) => p.member === m && p.period.type === LeaveType.ANNUAL && p.status === ApprovalStatus.APPROVED ).reduce( ( s, p ) => s + p.period.quarters, 0 ) }) );
+    const usage = members.map( ( m ) => ({ m, used: plans.filter( ( p ) => p.member === m && p.period.type === LeaveType.ANNUAL && yearOf( p.period.startDate ) === YEAR && p.status === ApprovalStatus.APPROVED ).reduce( ( s, p ) => s + p.period.quarters, 0 ) }) );
     const rate = usage.filter( ( u ) => u.m.grantQuarters ).map( ( u ) => u.used / u.m.grantQuarters! );
-    console.log( `연차 사용률(승인 기준) 평균 ${( rate.reduce( ( s, r ) => s + r, 0 ) / rate.length * 100 ).toFixed( 1 )}%` );
+    console.log( `${YEAR}년 연차 사용률(승인 기준) 평균 ${( rate.reduce( ( s, r ) => s + r, 0 ) / rate.length * 100 ).toFixed( 1 )}%` );
 
     if ( DRY_RUN ) {
         console.log( '--dry-run: 저장하지 않았습니다.' );
@@ -503,13 +546,16 @@ async function main(){
     if ( RESET ) {
         const docs = await prisma.approvalDocument.findMany({ where: { documentType: ApprovalDocumentType.LEAVE, requesterId: { notIn: excludedIds } }, select: { id: true } });
         const ids = docs.map( ( d ) => d.id );
-        await prisma.$transaction([
+        // 알림·감사 로그는 FK 없는 다형 참조라 문서를 지워도 남는다. 없는 문서를 가리키지 않게 함께 지운다
+        const [ notifications, audits ] = await prisma.$transaction([
+            prisma.notification.deleteMany({ where: { targetType: NotificationTargetType.APPROVAL, targetId: { in: ids } } }),
+            prisma.audit.deleteMany({ where: { targetType: AuditTargetType.APPROVAL, targetId: { in: ids } } }),
             prisma.leaveRequest.deleteMany({ where: { approvalDocumentId: { in: ids } } }),
             prisma.approvalDocumentStep.deleteMany({ where: { approvalDocumentId: { in: ids } } }),
             prisma.approvalDocumentHistory.deleteMany({ where: { approvalDocumentId: { in: ids } } }),
             prisma.approvalDocument.deleteMany({ where: { id: { in: ids } } }),
         ]);
-        console.log( `--reset: 휴가 문서 ${ids.length}건 삭제` );
+        console.log( `--reset: 휴가 문서 ${ids.length}건 삭제 (알림 ${notifications.count}건, 감사 로그 ${audits.count}건 포함)` );
     }
 
     // 결재자 스냅샷 (현재 이름·부서·직급·직책)

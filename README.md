@@ -23,7 +23,9 @@
   - 감사 로그의 IP · 변경 내용은 슈퍼관리자만 볼 수 있어, 체험 계정으로는 요약만 보입니다.
 - **API 문서 (Swagger)**: https://intranet.hyunwlab.com/api/docs (Basic 인증으로 보호합니다. 계정은 지원 서류에 적었습니다)
 
-<!-- TODO: 시연 영상, 포트폴리오(Notion) 링크 -->
+- **포트폴리오 (Notion)**: https://thoracic-sign-2d6.notion.site/3faf2fb1bc4080cbba45e591d9c1bdf9 (의사결정 · 트러블슈팅 · ERD)
+
+<!-- TODO: 시연 영상 -->
 
 <!-- TODO: 메인 화면 스크린샷 -->
 
@@ -178,7 +180,7 @@ flowchart TB
 
 ## 기술적 의사결정 & 트러블슈팅
 
-> 문제 → 원인 → 해결 → 결과의 자세한 과정과 ERD는 포트폴리오(Notion)에 정리했습니다. <!-- TODO: Notion 공개 링크 -->
+> 문제 → 원인 → 해결 → 결과의 자세한 과정과 ERD는 [포트폴리오(Notion)](https://thoracic-sign-2d6.notion.site/3faf2fb1bc4080cbba45e591d9c1bdf9)에 정리했습니다.
 
 ### 1. 시설 예약 시간 중복 방지 (동시 요청)
 

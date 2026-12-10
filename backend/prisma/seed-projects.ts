@@ -7,14 +7,20 @@
 // - 회사·담당자는 모두 가상이다: 사업자번호는 999로 시작, 전화는 0000 국번, 이메일은 .example 도메인.
 // - 금액은 서비스와 같은 순수 함수(calcQuote, calcSaleAmounts)로 계산한다. 청구 합계 ≤ 확정 견적 합계, 수금 합계 ≤ 청구 금액을 지킨다.
 // - 날짜는 실행일 기준: 지난 일정은 청구·수금·완료, 앞으로의 일정은 청구 예정·할 일로 만든다.
-// - 결재 문서는 만들지 않는다(견적은 직접 확정 상태). 알림·감사 로그도 만들지 않는다. (지난 일을 한꺼번에 넣는 데이터라 알림함이 넘치지 않게)
+// - 견적 결재(QUOTE 문서): 기안자 = PM, 결재라인 = 사업본부장 → (합계 5억 원 이상) 대표이사. 서비스처럼 버전에 결재 문서를 연결한다.
+//   확정(확정 취소 포함) 버전 = 최종 승인(승인 시각 = 확정 시각), 가격 협상 견적의 v1 = 반려, 작성 중인 마지막 버전 = 결재 중.
+// - 알림·감사 로그는 만들지 않는다. (지난 일을 한꺼번에 넣는 데이터라 알림함이 넘치지 않게)
+// - --reset은 지우는 프로젝트·거래처와 그 하위 데이터, 견적 결재 문서, 그것들을 가리키는 알림·감사 로그를 함께 지운다.
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
+    ApprovalDocumentType, ApprovalStatus, ApprovalStepStatus, AuditTargetType, NotificationTargetType,
     Prisma, PrismaClient, ProjectMemberRole, ProjectQuoteStatus, ProjectQuoteTaxType, ProjectSaleStatus, ProjectStatus, ProjectTaskStatus, UserRole, UserStatus,
 } from '../src/generated/prisma/client';
+import { ApproverInfo, ApproversService } from '../src/approvals/approvers.service';
 import { kstDateString } from '../src/common/util/date.util';
-import { calcQuote, QuoteItemInput } from '../src/projects/quotes/quote-rules.util';
+import type { PrismaService } from '../src/prisma/prisma.service';
+import { buildQuoteHtml, calcQuote, QuoteItemInput } from '../src/projects/quotes/quote-rules.util';
 import { calcSaleAmounts } from '../src/projects/sales/sale-rules.util';
 
 const DRY_RUN = process.argv.includes( '--dry-run' );
@@ -23,6 +29,7 @@ const RESET = process.argv.includes( '--reset' );
 const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
+const approversService = new ApproversService( prisma as unknown as PrismaService );
 
 // ── 난수 (고정 시드: 실행할 때마다 같은 배정) ───────────────────────────────
 let randomState = 20261119;
@@ -44,6 +51,7 @@ function shuffled<T>( list: readonly T[] ){
 
 // ── 날짜 (KST "YYYY-MM-DD") ──────────────────────────────────────────────
 const TODAY = kstDateString( new Date() );
+const HOUR = 60 * 60 * 1000;
 const pad = ( n: number, size = 2 ) => String( n ).padStart( size, '0' );
 function addDays( date: string, n: number ){
     const [ y, m, d ] = date.split( '-' ).map( Number );
@@ -567,6 +575,88 @@ function planQuotes( p: ProjectSeed ){
     return quotes;
 }
 
+// ── 견적 결재 ───────────────────────────────────────────────────────────
+const CEO_APPROVAL_FROM = new Prisma.Decimal( 500 * MILLION ); // 합계 이 금액 이상이면 대표이사까지
+const QUOTE_REJECT_COMMENT = '발주처와 가격 협상 중입니다. 조정된 금액으로 다시 올려 주세요.';
+
+// 버전의 결재 상태: 확정(취소 포함) = 승인, 뒤에 버전이 더 있는 작성 중 = 반려, 마지막 작성 중 = 결재 중
+function quoteApprovalStatus( versions: VersionPlan[], index: number ): ApprovalStatus {
+    const v = versions[index];
+    if ( v.confirmedDate ) return ApprovalStatus.APPROVED;
+    return index < versions.length - 1 ? ApprovalStatus.REJECTED : ApprovalStatus.IN_PROGRESS;
+}
+
+interface QuoteApprovalInput {
+    requesterId: number;
+    approverIds: number[];
+    status: ApprovalStatus;
+    title: string;
+    content: string;
+    quoteDate: string;
+    confirmedAt: Date | null;
+}
+
+// 결재 문서 + 단계 + 이력 (서비스 흐름과 같은 순서·시각), 만든 문서 id를 돌려준다
+async function createQuoteApproval( tx: Prisma.TransactionClient, input: QuoteApprovalInput, approvers: Map<number, ApproverInfo> ){
+    const now = Date.now();
+    const cap = ( at: number ) => new Date( Math.min( at, now - 60 * 1000 ) );
+    const requestedAt = cap( kstAt( input.quoteDate, '11:00' ).getTime() );
+    const createdAt = new Date( requestedAt.getTime() - randInt( 10, 90 ) * 60 * 1000 );
+    type StepRow = { approverId: number; stepOrder: number; status: ApprovalStepStatus; comment: string | null; actedAt: Date | null } & ReturnType<typeof ApproversService.snapshot>;
+    const steps = input.approverIds.map( ( approverId, i ): StepRow => ({
+        approverId, stepOrder: i + 1, status: ApprovalStepStatus.WAITING, comment: null, actedAt: null,
+        ...ApproversService.snapshot( approvers.get( approverId )! ),
+    }) );
+    const histories: { actorId: number; fromStatus: ApprovalStatus | null; toStatus: ApprovalStatus; comment: string | null; createdAt: Date }[] = [
+        { actorId: input.requesterId, fromStatus: null, toStatus: ApprovalStatus.DRAFT, comment: null, createdAt },
+        { actorId: input.requesterId, fromStatus: ApprovalStatus.DRAFT, toStatus: ApprovalStatus.REQUESTED, comment: null, createdAt: requestedAt },
+    ];
+    let status = input.status;
+    let currentStepOrder: number | null = null;
+    let completedAt: Date | null = null;
+    let updatedAt = requestedAt;
+    let updatedId = input.requesterId;
+    const act = ( i: number, at: Date, stepStatus: ApprovalStepStatus, from: ApprovalStatus, to: ApprovalStatus, comment: string | null ) => {
+        Object.assign( steps[i], { status: stepStatus, actedAt: at, comment } );
+        histories.push({ actorId: steps[i].approverId, fromStatus: from, toStatus: to, comment, createdAt: at });
+        updatedAt = at;
+        updatedId = steps[i].approverId;
+    };
+
+    if ( status === ApprovalStatus.APPROVED ) {
+        // 마지막 승인 = 확정 시각, 앞 단계는 상신과 확정 사이
+        const finalAt = cap( input.confirmedAt!.getTime() );
+        if ( steps.length > 1 ) act( 0, cap( ( requestedAt.getTime() + finalAt.getTime() ) / 2 ), ApprovalStepStatus.APPROVED, ApprovalStatus.REQUESTED, ApprovalStatus.IN_PROGRESS, null );
+        act( steps.length - 1, finalAt, ApprovalStepStatus.APPROVED, steps.length > 1 ? ApprovalStatus.IN_PROGRESS : ApprovalStatus.REQUESTED, ApprovalStatus.APPROVED, '승인합니다.' );
+        completedAt = finalAt;
+    } else if ( status === ApprovalStatus.REJECTED ) {
+        completedAt = cap( requestedAt.getTime() + randInt( 3, 26 ) * HOUR );
+        act( 0, completedAt, ApprovalStepStatus.REJECTED, ApprovalStatus.REQUESTED, ApprovalStatus.REJECTED, QUOTE_REJECT_COMMENT );
+    } else if ( steps.length > 1 ) {
+        // 결재 중: 사업본부장 승인 후 대표이사 차례
+        act( 0, cap( requestedAt.getTime() + randInt( 2, 20 ) * HOUR ), ApprovalStepStatus.APPROVED, ApprovalStatus.REQUESTED, ApprovalStatus.IN_PROGRESS, null );
+        steps[1].status = ApprovalStepStatus.PENDING;
+        currentStepOrder = 2;
+    } else {
+        // 결재 요청: 사업본부장 차례
+        status = ApprovalStatus.REQUESTED;
+        steps[0].status = ApprovalStepStatus.PENDING;
+        currentStepOrder = 1;
+    }
+
+    const doc = await tx.approvalDocument.create({
+        data: {
+            requesterId: input.requesterId, documentType: ApprovalDocumentType.QUOTE, title: input.title, content: input.content,
+            status, currentStepOrder, requestedAt, completedAt,
+            createdAt, createdId: input.requesterId, updatedAt, updatedId,
+            steps: { create: steps },
+            histories: { create: histories },
+        },
+        select: { id: true },
+    });
+    return doc.id;
+}
+
 const supplyOf = ( v: VersionPlan ) => v.items.reduce( ( sum, i ) => sum + i.quantity * i.unitPrice, 0 );
 
 function saleFrom( p: ProjectSeed, version: VersionPlan | null, title: string, supply: number, date: string, taxType: ProjectQuoteTaxType, memo?: string ): SalePlan {
@@ -652,11 +742,42 @@ async function resetSeedData(){
     const quotes = await prisma.projectQuote.findMany({ where: { projectId: { in: projectIds } }, select: { id: true } });
     const quoteIds = quotes.map( ( q ) => q.id );
     const sales = await prisma.projectSale.findMany({ where: { projectId: { in: projectIds } }, select: { id: true } });
-    await prisma.$transaction([
-        prisma.projectSalePayment.deleteMany({ where: { saleId: { in: sales.map( ( s ) => s.id ) } } }),
+    const saleIds = sales.map( ( s ) => s.id );
+    const idsOf = ( rows: { id: number }[] ) => rows.map( ( r ) => r.id );
+    const byProject = { where: { projectId: { in: projectIds } }, select: { id: true } };
+    const [ memberIds, taskIds, partnerIds, expenseIds, contactIds ] = await Promise.all([
+        prisma.projectMember.findMany( byProject ).then( idsOf ),
+        prisma.projectTask.findMany( byProject ).then( idsOf ),
+        prisma.projectPartner.findMany( byProject ).then( idsOf ),
+        prisma.projectExpense.findMany( byProject ).then( idsOf ),
+        prisma.projectClientContact.findMany({ where: { clientId: { in: clientIds } }, select: { id: true } }).then( idsOf ),
+    ]);
+    // 견적 결재 문서 (버전에 연결된 것)
+    const approvalIds = ( await prisma.projectQuoteVersion.findMany({ where: { quoteId: { in: quoteIds }, approvalDocumentId: { not: null } }, select: { approvalDocumentId: true } }) )
+        .map( ( v ) => v.approvalDocumentId! );
+
+    // 알림·감사 로그는 FK 없는 다형 참조라 대상을 지워도 남는다. 없는 대상을 가리키지 않게 함께 지운다
+    // (targetId는 그 행의 id, 예산만 프로젝트 id)
+    const auditTargets: [ AuditTargetType, number[] ][] = [
+        [ AuditTargetType.PROJECT, projectIds ], [ AuditTargetType.PROJECT_BUDGET, projectIds ], [ AuditTargetType.PROJECT_MEMBER, memberIds ],
+        [ AuditTargetType.PROJECT_TASK, taskIds ], [ AuditTargetType.PROJECT_PARTNER, partnerIds ], [ AuditTargetType.PROJECT_QUOTE, quoteIds ],
+        [ AuditTargetType.PROJECT_SALE, saleIds ], [ AuditTargetType.PROJECT_EXPENSE, expenseIds ], [ AuditTargetType.PROJECT_CLIENT, clientIds ],
+        [ AuditTargetType.PROJECT_CLIENT_CONTACT, contactIds ], [ AuditTargetType.APPROVAL, approvalIds ],
+    ];
+    const notificationTargets: [ NotificationTargetType, number[] ][] = [
+        [ NotificationTargetType.PROJECT, projectIds ], [ NotificationTargetType.PROJECT_TASK, taskIds ], [ NotificationTargetType.APPROVAL, approvalIds ],
+    ];
+
+    const [ notifications, audits ] = await prisma.$transaction([
+        prisma.notification.deleteMany({ where: { OR: notificationTargets.map( ( [ targetType, ids ] ) => ({ targetType, targetId: { in: ids } }) ) } }),
+        prisma.audit.deleteMany({ where: { OR: auditTargets.map( ( [ targetType, ids ] ) => ({ targetType, targetId: { in: ids } }) ) } }),
+        prisma.projectSalePayment.deleteMany({ where: { saleId: { in: saleIds } } }),
         prisma.projectSale.deleteMany({ where: { projectId: { in: projectIds } } }),
         prisma.projectQuoteVersion.deleteMany({ where: { quoteId: { in: quoteIds } } }),
         prisma.projectQuote.deleteMany({ where: { id: { in: quoteIds } } }),
+        prisma.approvalDocumentStep.deleteMany({ where: { approvalDocumentId: { in: approvalIds } } }),
+        prisma.approvalDocumentHistory.deleteMany({ where: { approvalDocumentId: { in: approvalIds } } }),
+        prisma.approvalDocument.deleteMany({ where: { id: { in: approvalIds } } }),
         prisma.projectExpense.deleteMany({ where: { projectId: { in: projectIds } } }),
         prisma.projectBudget.deleteMany({ where: { projectId: { in: projectIds } } }),
         prisma.projectPartner.deleteMany({ where: { projectId: { in: projectIds } } }),
@@ -672,7 +793,7 @@ async function resetSeedData(){
         const numbers = remaining.filter( ( q ) => q.quoteNo.startsWith( `Q-${year}-` ) ).map( ( q ) => Number( q.quoteNo.slice( -4 ) ) );
         await prisma.projectQuoteSequence.update({ where: { year }, data: { lastNo: Math.max( 0, ...numbers ) } });
     }
-    console.log( `--reset: 프로젝트 ${projectIds.length}건, 거래처 ${clientIds.length}건 삭제` );
+    console.log( `--reset: 프로젝트 ${projectIds.length}건, 거래처 ${clientIds.length}건, 견적 결재 문서 ${approvalIds.length}건 삭제 (알림 ${notifications.count}건, 감사 로그 ${audits.count}건 포함)` );
 }
 
 async function main(){
@@ -705,6 +826,12 @@ async function main(){
         department: u.departments[0].department.name, title: u.departments[0].jobTitle?.name ?? null, position: u.position?.name ?? null,
     }) );
     const staffing = new Staffing( people );
+
+    // 견적 결재자: 사업본부장, (5억 이상) 대표이사
+    const bizHead = people.find( ( p ) => p.department === '사업본부' && p.title === '본부장' );
+    const ceo = people.find( ( p ) => p.department === '대표이사실' && p.title === '대표이사' );
+    if ( !bizHead || !ceo ) throw new Error( '견적 결재자(사업본부장·대표이사)가 없습니다.' );
+    const approvers = await approversService.load( [ bizHead.id, ceo.id ] );
     const salesLeader = staffing.leaders.get( '영업팀' );
     if ( !salesLeader ) throw new Error( '영업팀 팀장이 없습니다.' );
 
@@ -735,6 +862,12 @@ async function main(){
     console.log( `거래처 ${CLIENTS.length}, 프로젝트 ${plans.length}, 참여자 ${totalOf( ( x ) => x.members ) + plans.filter( ( x ) => x.removed ).length}, 과제 ${totalOf( ( x ) => x.tasks )}` );
     console.log( `협력사 ${sum( plans.map( ( x ) => x.project.partners?.length ?? 0 ) )}, 견적 ${allQuotes.length}, 청구 ${totalOf( ( x ) => x.sales )}, 수금 ${sum( plans.map( ( x ) => sum( x.sales.map( ( s ) => s.payments.length ) ) ) )}` );
     console.log( `예산 ${sum( plans.map( ( x ) => x.budgets.size ) )}, 지출 ${totalOf( ( x ) => x.expenses )}` );
+    const approvalCount = new Map<string, number>();
+    for ( const q of allQuotes ) q.versions.forEach( ( _, i ) => {
+        const status = quoteApprovalStatus( q.versions, i );
+        approvalCount.set( status, ( approvalCount.get( status ) ?? 0 ) + 1 );
+    } );
+    console.log( `견적 결재 (버전별, 결재 중은 단계에 따라 REQUESTED·IN_PROGRESS)`, Object.fromEntries( approvalCount ), `결재자 ${bizHead.name}(사업본부장)·${ceo.name}(대표이사)` );
     for ( const x of plans ) {
         const billed = sum( x.sales.filter( ( s ) => s.status === ProjectSaleStatus.BILLED ).map( ( s ) => s.supply ) );
         const budget = sum( [ ...x.budgets.values() ] );
@@ -823,12 +956,27 @@ async function main(){
                 });
                 const client = CLIENTS[clientIndex];
                 const contact = firstContact.get( client.key )!;
-                for ( const v of quote.versions ) {
+                for ( const [ index, v ] of quote.versions.entries() ) {
                     const amounts = calcQuote( v.items, v.taxType )!;
                     const at = kstAt( v.quoteDate );
+                    // 결재 문서 (본문은 서비스와 같은 견적 스냅샷 HTML)
+                    const approvalDocumentId = await createQuoteApproval( tx, {
+                        requesterId: ownerId,
+                        approverIds: [ bizHead.id, ...( amounts.totalAmount.gte( CEO_APPROVAL_FROM ) ? [ ceo.id ] : [] ) ].filter( ( id ) => id !== ownerId ),
+                        status: quoteApprovalStatus( quote.versions, index ),
+                        title: `견적서 ${quote.quoteNo!} v${v.version} - ${quote.title}`.slice( 0, 200 ),
+                        content: buildQuoteHtml({
+                            quoteNo: quote.quoteNo!, version: v.version, title: quote.title, projectName: p.name, taxType: v.taxType, vatRate: 10,
+                            quoteDate: v.quoteDate, validUntil: v.validUntil, clientName: client.name, clientBusinessNo: businessNoOf( clientIndex ), contactName: contact.seed.name,
+                            items: amounts.rows.map( ( r ) => ({ name: r.name, spec: r.spec ?? null, quantity: r.quantity, unitPrice: r.unitPrice, amount: r.amount, note: r.note ?? null }) ),
+                            supplyAmount: amounts.supplyAmount, vatAmount: amounts.vatAmount, totalAmount: amounts.totalAmount, note: v.note ?? null,
+                        }),
+                        quoteDate: v.quoteDate,
+                        confirmedAt: v.confirmedDate ? kstAt( v.confirmedDate, '15:00' ) : null,
+                    }, approvers );
                     const created = await tx.projectQuoteVersion.create({
                         data: {
-                            quoteId: quoteRow.id, version: v.version, status: v.status, taxType: v.taxType, quoteDate: dateOnly( v.quoteDate ), validUntil: dateOnly( v.validUntil ),
+                            quoteId: quoteRow.id, version: v.version, status: v.status, taxType: v.taxType, quoteDate: dateOnly( v.quoteDate ), validUntil: dateOnly( v.validUntil ), approvalDocumentId,
                             clientId: clientIds.get( client.key ), clientName: client.name, clientBusinessNo: businessNoOf( clientIndex ), clientCeoName: client.ceo, clientAddress: client.address, clientTel: clientTel( clientIndex ),
                             contactId: contact.id, contactName: contact.seed.name, contactDepartment: contact.seed.department, contactJobTitle: contact.seed.jobTitle, contactHp: contact.hp, contactEmail: contact.email,
                             supplyAmount: amounts.supplyAmount, vatAmount: amounts.vatAmount, totalAmount: amounts.totalAmount, note: v.note,

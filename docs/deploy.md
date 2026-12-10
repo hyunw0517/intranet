@@ -28,7 +28,10 @@ git status   # 바뀐 파일이 없어야 한다. 스크립트는 지금 폴더�
 
 ## 3. 서버에 반영
 
-1. 새 환경변수가 있으면 `env/intranet.backend.env`에 넣는다.
+서버에 접속해 `~/intranet`에서 한다(접속·폴더 구성은 6장).
+
+1. 새 환경변수가 있으면 `env/intranet.backend.env`에 넣는다(`nano env/intranet.backend.env`).
+   이번 버전에서 compose 파일이나 nginx 설정이 바뀌었으면 그 파일도 새로 받는다(6장 "설정 파일 다시 받기").
 2. 이번 배포에 DB 마이그레이션이 있으면 DB를 어떻게 되돌릴지 정해 둔다. 마이그레이션은 자동으로 되돌아가지 않는다.
    - **데모**: 매일 복원하는 데모 덤프가 백업이다. 따로 뜨지 않는다. 대신 배포가 끝나면 새 스키마로 데모 덤프를 다시 떠야 한다(옛 덤프는 새 테이블 구조와 맞지 않음).
    - **실제 데이터가 있는 인스턴스**(친구용 등): 배포 전에 백업한다.
@@ -39,7 +42,13 @@ git status   # 바뀐 파일이 없어야 한다. 스크립트는 지금 폴더�
    ```
 
 3. `docker-compose.prod.yaml`의 이미지 태그를 새 버전으로 바꾼다. 백엔드는 `intranet-migrate`와 `intranet-backend` 두 군데다.
-4. 실행한다.
+
+   ```bash
+   sed -i 's/:v1\.0\.1/:v1.0.2/g' docker-compose.prod.yaml   # 예: v1.0.1 → v1.0.2
+   grep -n "image:" docker-compose.prod.yaml
+   ```
+
+4. 실행한다. 마지막 reload는 컨테이너가 새로 만들어져 주소가 바뀌었을 때 nginx가 다시 찾게 하는 것이다(빼면 502가 날 수 있다).
 
 ```bash
 docker compose -f docker-compose.prod.yaml pull
@@ -77,13 +86,101 @@ docker compose -f docker-compose.prod.yaml down -v   # 첫 초기화 실패 때�
 docker compose -f docker-compose.prod.yaml up -d
 ```
 
+## 6. 운영 서버에서 평소 하는 일
+
+### 접속과 폴더
+
+```powershell
+ssh -i "<키 파일 경로>\intranet-demo-key.pem" ubuntu@<서버 고정 IP>
+```
+
+```text
+~/intranet/
+├── docker-compose.prod.yaml      ← 저장소에서 받음 (이미지 태그만 서버에서 고친다)
+├── nginx/conf.d/intranet.conf    ← 저장소에서 받음
+├── db/init/01-create-app-db.sh   ← 저장소에서 받음 (DB 볼륨이 비어 있을 때 한 번만 실행)
+└── env/                          ← 서버에만 있음, git에 없음 (권한 600)
+    ├── intranet.db.env           ← DB 슈퍼유저·앱 계정 비밀번호
+    └── intranet.backend.env      ← JWT 키, DATABASE_URL, S3_BUCKET, ADDONS 등
+```
+
+- 소스 코드는 서버에 없다. 이미지는 GHCR에서 받는다.
+- DB 데이터는 Docker 볼륨(`intranet-db-data`)에, 업로드 파일은 S3에 있다.
+- 아래 명령은 `cd ~/intranet` 뒤에 실행한다. 길면 `C="docker compose -f docker-compose.prod.yaml"`로 줄여 `$C ps`처럼 쓴다.
+
+### 상태·로그 (보기만 하는 명령)
+
+```bash
+docker compose -f docker-compose.prod.yaml ps -a                       # 모두 Up(healthy), migrate는 Exited (0)
+docker compose -f docker-compose.prod.yaml logs --tail 100 intranet-backend
+docker compose -f docker-compose.prod.yaml logs -f nginx               # 실시간 (Ctrl+C로 빠져나옴)
+docker stats --no-stream                                               # 컨테이너별 메모리·CPU
+free -h && swapon --show && df -h /                                    # 서버 메모리·swap·디스크
+```
+
+### DB 보기
+
+```bash
+# 서버에서 바로 (비밀번호 없이 컨테이너 안에서)
+docker compose -f docker-compose.prod.yaml exec intranet-db psql -U intranet_user -d intranet
+```
+
+PC의 Prisma Studio·DB 툴로 볼 때는 SSH 터널을 연다. DB 포트는 서버 안(`127.0.0.1:5432`)에만 열려 있다.
+
+```powershell
+# 창 A: 터널 (켜 둔 동안만)
+ssh -i "<키 파일 경로>\intranet-demo-key.pem" -N -L 15432:127.0.0.1:5432 ubuntu@<서버 고정 IP>
+
+# 창 B: 운영 DB용 Studio (이 창의 환경변수만 바뀐다. backend/.env는 그대로)
+cd backend
+$env:DATABASE_URL = "postgresql://intranet_user:<APP_DB_PASSWORD>@localhost:15432/intranet?schema=public"
+npx prisma studio --port 5556
+```
+
+- `APP_DB_PASSWORD`는 서버의 `env/intranet.db.env`에 있다.
+- 창 B에서는 Studio만 실행한다. `prisma migrate dev`·`db push`를 치면 운영 DB에 바로 적용된다.
+- Studio로 고친 데이터는 앱 검증·감사 로그를 거치지 않는다. 확인용으로 쓴다.
+
+### 설정 파일 다시 받기
+
+compose 파일·nginx 설정이 바뀐 버전일 때. 받은 뒤 이미지 태그를 다시 맞춘다(3장 3번).
+
+```bash
+BASE=https://raw.githubusercontent.com/hyunw0517/intranet/main
+curl -fsSL -o docker-compose.prod.yaml        $BASE/docker-compose.prod.yaml
+curl -fsSL -o nginx/conf.d/intranet.conf      $BASE/nginx/conf.d/intranet.conf
+curl -fsSL -o db/init/01-create-app-db.sh     $BASE/db/init/01-create-app-db.sh
+```
+
+nginx 설정만 바뀌었으면 `docker compose -f docker-compose.prod.yaml exec nginx nginx -s reload`로 충분하다.
+
+### 다시 띄우기·재부팅
+
+```bash
+docker compose -f docker-compose.prod.yaml restart intranet-backend    # 백엔드만 다시 시작 (env를 바꾼 뒤 등)
+docker compose -f docker-compose.prod.yaml up -d                       # env·compose를 바꾼 뒤 바뀐 컨테이너만 다시 만든다
+sudo reboot                                                            # 서버 재부팅. 1~2분 뒤 모든 컨테이너가 자동으로 다시 뜬다
+```
+
+- env 파일을 바꾼 뒤에는 `restart`가 아니라 `up -d`여야 새 값이 들어간다(`restart`는 같은 설정으로 다시 켤 뿐).
+- 재부팅 뒤 swap은 자동으로 켜진다(`/etc/fstab`). 확인: `swapon --show`.
+
+### 하지 않는 것
+
+- `docker compose ... down -v`: DB 볼륨까지 지운다. 첫 DB 초기화 실패 때(5장)만 쓴다.
+- 서버에서 이미지 빌드·`git pull`: 이미지는 PC에서 만들어 GHCR로 올린다.
+- env 파일 내용을 채팅·문서에 붙이기, git에 올리기.
+- 보안 그룹에 3000·3100·5432 열기: 바깥에는 nginx(80·443)와 SSH(22, 내 IP만)만 연다.
+
 ## 버전 기록
 
 | 버전 | 배포할 때 주의할 점 |
 |---|---|
-| v1.0.0 | 첫 배포 |
-| v1.0.1 | S3 사용. 서버 env에 `S3_BUCKET` 추가, EC2에 IAM 역할 연결(그 버킷의 Put·Get·Delete + `ListBucket`). DB를 같은 서버의 `intranet-db` 컨테이너로(서버에 `db/init` 폴더와 `env/intranet.db.env` 필요, `DATABASE_URL` 호스트는 `intranet-db:5432`) |
+| v1.0.0 | 이미지만 올림(서버 배포 전) |
+| v1.0.1 | S3 사용. 서버 env에 `S3_BUCKET` 추가, EC2에 IAM 역할 연결(그 버킷의 Put·Get·Delete + `ListBucket`). DB를 같은 서버의 `intranet-db` 컨테이너로(서버에 `db/init` 폴더와 `env/intranet.db.env` 필요, `DATABASE_URL` 호스트는 `intranet-db:5432`). **2026-12-10 첫 서버 배포.** 첫 슈퍼관리자는 SQL로 한 명 넣었다 |
 
 ---
 
 처음 서버를 만들 때 할 일은 `docs/design/need_list.md`(비공개), 배포 구조를 이렇게 정한 이유는 [design/deploy.md](design/deploy.md)에 있다.
+
+

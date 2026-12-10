@@ -10,7 +10,7 @@
 // - 작성일은 실행 시점 기준 최근 30일 (평일·업무시간 위주, 오늘 글 몇 개 포함)
 // - 비밀글 허용 게시판은 글의 SECRET_RATE(80%)를 비밀글로 만든다. 비밀글의 조회·좋아요·댓글은 볼 수 있는 사람(게시판 관리자)만.
 // - 헬프데스크·인사 문의(질문 게시판): 새 글로 문의하고 댓글 권한자가 답변 1개만 단다. (대댓글·잡담 없음, 일부 글은 미답변)
-// - 전체 공지는 댓글을 만들지 않는다. 글쓴이는 자기 글에 최상위 댓글을 달지 않는다.
+// - 공지사항는 댓글을 만들지 않는다. 글쓴이는 자기 글에 최상위 댓글을 달지 않는다.
 // - 고정·캘린더 일정은 만들지 않는다. (캘린더 게시판은 일정이 필수라 대상에서 제외)
 // - 대상 게시판에 게시글이 이미 있으면 중단한다. (--reset으로만 지움)
 import 'dotenv/config';
@@ -475,7 +475,7 @@ const COMMENTS_BY_TITLE: Record<string, string[]> = {
 };
 
 // 답글 (종류별). 질문 글은 글쓴이가 답변에 고마움을 표시하는 경우가 많다.
-// 질문 게시판(help·hr)과 전체 공지는 답글을 만들지 않으므로 없다.
+// 질문 게시판(help·hr)과 공지사항는 답글을 만들지 않으므로 없다.
 const REPLIES: Partial<Record<Kind, string[]>> = {
     rule: [ '네 그렇게 적용됩니다.', '감사합니다.', '확인했습니다.' ],
     archive: [ '감사합니다!', '잘 쓰겠습니다.' ],
@@ -508,7 +508,7 @@ const ACTIVITY: Record<Kind, { comments: [number, number]; likeRate: number; vie
 // ── 대상 게시판 ─────────────────────────────────────────────────────────
 // 이름 → 종류·개수. 부서 게시판(이름에 '/' 또는 '(전체)')은 아래에서 따로 4개씩 배정한다.
 const BOARD_PLAN: { name: string; kind: Kind; count: number; templates: Template[] }[] = [
-    { name: '전체 공지', kind: 'notice', count: 14, templates: NOTICE },
+    { name: '공지사항', kind: 'notice', count: 14, templates: NOTICE },
     { name: '회사 규정', kind: 'rule', count: 8, templates: RULE },
     { name: '자료실', kind: 'archive', count: 12, templates: ARCHIVE },
     { name: '임원진', kind: 'exec', count: 5, templates: EXEC },

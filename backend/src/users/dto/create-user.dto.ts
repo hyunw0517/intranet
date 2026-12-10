@@ -5,7 +5,7 @@ export class CreateUserDto {
 
     /**
      * 사원번호 (로그인 아이디, 중복 불가)
-     * @example "2611001"
+     * @example "202611001"
      */
     @IsString()
     //@Length(7, 7)

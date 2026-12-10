@@ -191,6 +191,22 @@ sudo certbot certonly --webroot -w /var/www/certbot \
 
 인증서 없이 443 설정을 먼저 넣으면 nginx가 시작하지 못하므로, 순서는 "80에 인증 경로 → 발급 → 443 설정"이다.
 
+### API 문서 계정 (Basic 인증)
+
+`/api/docs`·`/api/docs-json`은 사이트 회원과 별개인 Basic 계정으로 막는다. 계정 파일은 서버의 `nginx/auth/docs.htpasswd`(git 제외)이고, 바꾸면 nginx reload만 하면 된다.
+
+```bash
+mkdir -p ~/intranet/nginx/auth
+printf 'docs:%s\n' "$(openssl passwd -apr1)" > ~/intranet/nginx/auth/docs.htpasswd   # 비밀번호를 두 번 묻는다
+chmod 644 ~/intranet/nginx/auth/docs.htpasswd     # nginx 워커(nginx 사용자)가 읽어야 한다
+docker compose -f docker-compose.prod.yaml exec nginx nginx -s reload
+```
+
+### 로그·메모리
+
+- 컨테이너 로그는 서비스마다 10MB × 3개까지만 남는다(compose `x-logging`).
+- 메모리 제한(`mem_limit`): DB·백엔드 1GB, 프론트 512MB, nginx 128MB. 넘으면 그 컨테이너만 종료되고 `restart: unless-stopped`로 다시 뜬다. `docker stats`의 LIMIT 열로 확인한다.
+
 ### 다시 띄우기·재부팅
 
 ```bash
@@ -216,6 +232,7 @@ sudo reboot                                                            # 서버 
 | v1.0.0 | 이미지만 올림(서버 배포 전) |
 | v1.0.1 | S3 사용. 서버 env에 `S3_BUCKET` 추가, EC2에 IAM 역할 연결(그 버킷의 Put·Get·Delete + `ListBucket`). DB를 같은 서버의 `intranet-db` 컨테이너로(서버에 `db/init` 폴더와 `env/intranet.db.env` 필요, `DATABASE_URL` 호스트는 `intranet-db:5432`). **2026-12-10 첫 서버 배포.** 첫 슈퍼관리자는 SQL로 한 명 넣었다 |
 | v1.0.1 (설정만) | **2026-12-11 HTTPS.** 이미지는 그대로, compose(443 포트, `/etc/letsencrypt`·`/var/www/certbot` 볼륨)·nginx 설정을 다시 받고 `up -d nginx`. 서버에 certbot 설치·발급·deploy hook, env `PROTOCOL=https` 후 `up -d intranet-backend` (6장 "HTTPS 인증서") |
+| v1.0.1 (설정만) | **2026-12-11 운영 설정.** compose(로그 크기 제한, 메모리 제한, `nginx/auth` 볼륨)·nginx(`/api/docs` Basic 인증) 다시 받기 → 서버에 `nginx/auth/docs.htpasswd` 만들기 → `up -d`(로그·메모리 설정이 바뀌어 모든 컨테이너를 다시 만든다) → nginx reload (6장 "API 문서 계정") |
 
 ---
 

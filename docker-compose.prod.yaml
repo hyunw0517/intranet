@@ -8,6 +8,17 @@
 
 name: intranet
 
+# 컨테이너 로그(docker logs) 크기 제한. 기본값은 제한이 없어 몇 달 지나면 디스크를 채운다.
+# 서비스마다 10MB × 3개까지만 남기고 오래된 것부터 지운다.
+# 메모리 제한(mem_limit): 한 컨테이너가 메모리를 다 써서 다른 컨테이너까지 죽는 것을 막는다.
+# 서버 3.7GB(+ swap 2GB)에 합계 약 2.6GB. 값은 2026-12-11 docker stats 평소 사용량의 몇 배로 잡았다.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   # ── DB (PostgreSQL 18) ──
   # 데모는 매일 덤프로 초기화해 지킬 데이터가 적어, 비용 때문에 RDS 대신 같은 서버의 컨테이너에 둔다.
@@ -30,6 +41,8 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 1g # 평소 약 80MB. 덤프·복원과 정렬·인덱스 작업 여유
     # 앱은 compose 네트워크에서 intranet-db:5432로 접속한다.
     # 서버 안(127.0.0.1)에만 열어 PC의 DB 툴·Prisma Studio가 SSH 터널로 붙는다. 보안 그룹에는 5432가 없다.
     #   ssh -N -L 15432:127.0.0.1:5432 ubuntu@<서버>   → PC에서 localhost:15432
@@ -49,6 +62,7 @@ services:
     # npx를 거치지 않고 prisma를 직접 실행한다(npx는 npm을 띄워 새 버전 확인 등 불필요한 일을 한다)
     command: ["node_modules/.bin/prisma", "migrate", "deploy"]
     restart: "no" # 한 번 실행하고 끝나는 작업이라 다시 켜지 않는다
+    logging: *default-logging
 
   # ── 백엔드 (NestJS) ──
   intranet-backend:
@@ -73,6 +87,8 @@ services:
       retries: 3
       start_period: 20s
     restart: unless-stopped # 죽거나 서버가 재부팅되면 다시 켠다. 사람이 docker compose stop 한 것은 그대로 둔다
+    logging: *default-logging
+    mem_limit: 1g # 평소 약 160MB. 업로드는 파일을 메모리에 올려 받아 요청 하나가 최대 200MB까지 쓴다
     # 포트를 외부에 열지 않는다. 같은 compose 네트워크의 nginx가 intranet-backend:3100으로 접속한다
 
   # ── 프론트엔드 (Next.js standalone) ──
@@ -89,6 +105,8 @@ services:
       retries: 3
       start_period: 20s
     restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 512m # 평소 약 110MB
 
   # ── nginx: 외부 요청을 받는 유일한 컨테이너 ──
   # 경로별 전달 규칙은 nginx/conf.d/intranet.conf. 설정은 파일로 연결해 이미지를 다시 만들지 않고 고친다.
@@ -106,6 +124,7 @@ services:
       - ./nginx/conf.d:/etc/nginx/conf.d:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro # 인증서. certbot이 /etc/letsencrypt/live/<도메인>에 심볼릭 링크를 둔다
       - /var/www/certbot:/var/www/certbot:ro # 인증서 갱신용 웹루트. certbot이 /var/www/certbot/.well-known/acme-challenge에 파일을 둔다
+      - ./nginx/auth:/etc/nginx/auth:ro # API 문서 Basic 인증 계정(docs.htpasswd). 서버에서만 만들고 git에 넣지 않는다
     environment:
       TZ: Asia/Seoul
     depends_on:
@@ -114,6 +133,8 @@ services:
       intranet-frontend:
         condition: service_healthy
     restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 128m # 평소 약 6MB
 
 volumes:
   intranet-db-data: # DB 데이터. down 해도 남고, down -v 하면 지워진다

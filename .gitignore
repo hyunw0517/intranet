@@ -65,6 +65,8 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /uploads/
 # 운영 compose의 env 파일(비밀값). docker-compose.prod.yaml
 /env/
+# 운영 nginx Basic 인증 계정(API 문서). 서버에서만 만든다
+/nginx/auth/
 /uploads-test/
 /backend/src/generated
 

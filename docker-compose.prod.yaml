@@ -30,8 +30,12 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
-    # 포트를 열지 않는다. 같은 compose 네트워크에서 intranet-db:5432로 접속한다
-    #   접속 확인: docker compose -f docker-compose.prod.yaml exec intranet-db psql -U intranet_user -d intranet
+    # 앱은 compose 네트워크에서 intranet-db:5432로 접속한다.
+    # 서버 안(127.0.0.1)에만 열어 PC의 DB 툴·Prisma Studio가 SSH 터널로 붙는다. 보안 그룹에는 5432가 없다.
+    #   ssh -N -L 15432:127.0.0.1:5432 ubuntu@<서버>   → PC에서 localhost:15432
+    #   서버에서 바로: docker compose -f docker-compose.prod.yaml exec intranet-db psql -U intranet_user -d intranet
+    ports:
+      - "127.0.0.1:5432:5432"
 
   # ── 마이그레이션: prisma migrate deploy만 실행하고 끝난다 ──
   # 백엔드와 같은 이미지를 쓴다(prisma CLI가 dependencies에 있는 이유). 적용할 마이그레이션이 없으면 바로 성공으로 끝난다.

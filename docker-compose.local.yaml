@@ -11,6 +11,10 @@
 #   - 파일 저장소: PC에는 IAM 역할이 없어 S3 대신 컨테이너 안 임시 폴더에 쓴다(컨테이너를 지우면 사라짐)
 
 services:
+  intranet-db:
+    # PC의 5432는 개발용 infra-db(postgres17)가 쓰고 있어 운영의 127.0.0.1:5432를 뺀다
+    ports: !reset []
+
   intranet-migrate:
     image: ghcr.io/hyunw0517/intranet-backend:local-amd64
     platform: linux/amd64

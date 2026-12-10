@@ -90,6 +90,17 @@ describe('대시보드 API', () => {
             expect( bySuper ).toMatchObject({ ipAddress: '203.0.113.7', userAgent: 'e2e-agent', detail: { empNo: 'nobody' } });
         });
 
+        it('AUDIT 관리자의 전체 조회에서도 어느 행에도 IP·접속 환경·변경 내용 키가 없다', async () => {
+            const { data } = await auditLogs( 'take=100' );
+
+            expect( data.length ).toBeGreaterThan( 0 );
+            for ( const row of data as unknown as Record<string, unknown>[] ) {
+                expect( row ).not.toHaveProperty( 'ipAddress' );
+                expect( row ).not.toHaveProperty( 'userAgent' );
+                expect( row ).not.toHaveProperty( 'detail' );
+            }
+        });
+
         it('최신순으로 주고, 꺼진 애드온의 로그는 빼며, 대상이 없는 로그는 남긴다', async () => {
             const { data } = await auditLogs( 'take=100' );
 

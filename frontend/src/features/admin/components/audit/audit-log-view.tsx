@@ -209,7 +209,10 @@ function AuditDetailDialog({ log, onClose }: { log: AuditLog | null; onClose: ()
                 </div>
               </>
             ) : (
-              <p className="rounded-md bg-muted p-3 text-muted-foreground">IP·접속 환경·변경 내용은 슈퍼관리자만 볼 수 있습니다.</p>
+              <div className="grid min-w-0 gap-1">
+                <dt className="sr-only">IP·접속 환경·변경 내용</dt>
+                <dd className="rounded-md bg-muted p-3 text-muted-foreground">IP·접속 환경·변경 내용은 슈퍼관리자만 볼 수 있습니다.</dd>
+              </div>
             )}
           </dl>
         )}

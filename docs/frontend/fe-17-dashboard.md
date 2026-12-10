@@ -39,7 +39,7 @@
 
 | 메서드 | 경로 | 권한 | 설명 |
 |---|---|---|---|
-| GET | `/common/audit-logs` | `AUDIT` | 감사 로그 목록. 최신순 커서, 꺼진 애드온의 대상은 제외 |
+| GET | `/common/audit-logs` | `AUDIT` | 감사 로그 목록. 최신순 커서, 꺼진 애드온의 대상은 제외. `ipAddress`·`userAgent`·`detail`은 SUPER_ADMIN 응답에만 있다 |
 | GET | `/users/stats` | `USERS` | 가입 승인 대기, 재직, 비활성, 로그인 잠금 건수 |
 | GET | `/boards/recent-notices` | USER 이상 | 읽을 수 있는 공지 게시판의 최신 글 5건. 비밀글 제외, 작성자 미포함 |
 | GET | `/common/holidays?year=` | USER 이상 | 그해 공휴일. 대시보드 달력과 게시판 캘린더가 함께 사용 |

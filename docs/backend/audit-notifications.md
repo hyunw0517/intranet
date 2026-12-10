@@ -25,7 +25,7 @@
 | 관점 | 작업자가 무엇을 했는지 | 받는 사람에게 무슨 일이 생겼는지 |
 | enum | `AuditTargetType` / `AuditActionType` | `NotificationTargetType` / `NotificationActionType` |
 | 삭제 | 하지 않음 (쌓기만) | 물리 삭제 (본인 삭제 + 90일 배치) |
-| API | `common/audit-logs` (`AUDIT` 기능, 조회만, 2026-11-18 추가) | `common/notifications` (본인 알림만) |
+| API | `common/audit-logs` (`AUDIT` 기능, 조회만, 2026-11-18 추가. IP·접속 환경·`detail`은 SUPER_ADMIN만) | `common/notifications` (본인 알림만) |
 
 기억할 원칙 네 가지:
 

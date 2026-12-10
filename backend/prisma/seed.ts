@@ -454,7 +454,9 @@ async function main(){
         if( role === UserRole.ADMIN ){
             const where = matched.map( ( a ) => `${a.department} ${a.jobTitle}` ).join( ' + ' );
             adminRows.push( `${user.empNo}\t${user.name}\t${where}\t${permissions.join( ', ' )}` );
-            permissions.forEach( ( p ) => covered.add( p ) );
+            // 전체 기능 자리(대표이사)는 빼고 센다. 넣으면 다른 자리에서 빠진 기능이 있어도 항상 "없음"이 된다
+            matched.filter( ( a ) => a.permissions.length < Object.values( AdminPermission ).length )
+                .forEach( ( a ) => a.permissions.forEach( ( p ) => covered.add( p ) ) );
         }
 
         if( DRY_RUN ) continue;
@@ -480,7 +482,7 @@ async function main(){
     console.log( '\n[관리자 배정] 사번\t이름\t자리\t기능' );
     console.log( adminRows.join( '\n' ) || '없음' );
     const uncovered = Object.values( AdminPermission ).filter( ( p ) => !covered.has( p ) );
-    console.log( '[관리자 배정] 담당자가 없는 기능:', uncovered.join( ', ' ) || '없음' );
+    console.log( '[관리자 배정] 대표이사 외에 담당자가 없는 기능:', uncovered.join( ', ' ) || '없음' );
 
     // 집계: 직급 분포, 팀별 팀장 수 (seed 밖의 기존 팀장 포함)
     const positionCount = new Map<string, number>();

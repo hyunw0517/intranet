@@ -350,11 +350,13 @@ export class AuthService {
 
   //* 로그인 실패 감사 로그
   // 시도한 사람은 알 수 없어서 작업자는 NULL로 둔다. 비밀번호는 남기지 않는다.
+  // 입력한 사번은 detail에만 둔다. 아이디 칸에 비밀번호를 잘못 치는 경우가 있어서, 요약(content)까지 보는
+  // AUDIT 관리자에게는 보이지 않게 한다(detail은 슈퍼관리자만 받는다).
   private logLoginFailure( empNo: string, userId: number | null, reason: LoginFailReason, status?: UserStatus ){
     return this.audit.log({
       targetId: userId,
       actionType: AuditActionType.LOGIN_FAILED,
-      content: `로그인 실패: ${empNo}`,
+      content: '로그인 실패',
       detail: { empNo, reason, ...( status && { status } ) },
       actorId: null,
     });

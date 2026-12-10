@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
-import { AuditTargetType, Prisma } from "src/generated/prisma/client";
+import { AuditTargetType, Prisma, UserRole } from "src/generated/prisma/client";
 import { PrismaService } from "src/prisma/prisma.service";
 import { AddonsService } from "./addons.service";
 import { AUDIT_TARGET_ADDON } from "./const/audit-target-addon.const";
@@ -18,10 +18,14 @@ export class AuditLogsService {
 
     //* 감사 로그 목록 (최신순, 커서 페이지네이션)
     // id가 시간순으로 늘어나서 기본키 순서로 정렬한다 (별도 인덱스 없이 최신순)
-    async findList( dto: AuditLogListDto ) {
+    // IP·접속 환경·변경 전후 값은 개인정보가 섞여 슈퍼관리자에게만 준다. AUDIT 기능을 받은 ADMIN은
+    // 누가 언제 무엇을 했는지(작업자·행동·대상·요약)까지만 본다. 화면에서만 숨기면 응답에는 남으므로 조회에서 뺀다.
+    async findList( dto: AuditLogListDto, role: UserRole ) {
         if ( dto.from && dto.to && dto.from > dto.to ) {
             throw new BadRequestException('조회 시작일은 종료일보다 늦을 수 없습니다.');
         }
+
+        const withDetail = role === UserRole.SUPER_ADMIN;
 
         const rows = await this.prisma.audit.findMany({
             select: {
@@ -30,9 +34,9 @@ export class AuditLogsService {
                 targetId: true,
                 actionType: true,
                 content: true,
-                detail: true,
-                ipAddress: true,
-                userAgent: true,
+                detail: withDetail,
+                ipAddress: withDetail,
+                userAgent: withDetail,
                 createdAt: true,
                 actor: { select: { id: true, name: true, empNo: true } },
             },

@@ -24,7 +24,9 @@ const USER_COUNT = 200;
 
 // 관리자 자리: 이 부서에 이 직책으로 소속된 재직 회원을 ADMIN으로 하고 기능을 준다(여러 자리에 해당하면 기능을 합친다).
 // 기능마다 한 명 이상 두어, 관리자 계정마다 자기 기능 화면만 보이는지 확인할 수 있게 한다.
+// 대표이사는 모든 기능(ADMIN이라 권한 부여는 못 한다. 그건 슈퍼관리자만).
 const ADMIN_ASSIGNMENTS: { department: string; jobTitle: string; permissions: AdminPermission[] }[] = [
+    { department: '대표이사실', jobTitle: '대표이사', permissions: Object.values( AdminPermission ) },
     { department: '경영지원본부', jobTitle: '본부장', permissions: [ AdminPermission.USERS, AdminPermission.ORGANIZATION, AdminPermission.LEAVES ] },
     { department: '인사팀', jobTitle: '팀장', permissions: [ AdminPermission.USERS, AdminPermission.LEAVES ] },
     { department: '총무팀', jobTitle: '팀장', permissions: [ AdminPermission.FACILITIES, AdminPermission.RESERVATIONS, AdminPermission.BOARDS ] },
@@ -452,7 +454,9 @@ async function main(){
         if( role === UserRole.ADMIN ){
             const where = matched.map( ( a ) => `${a.department} ${a.jobTitle}` ).join( ' + ' );
             adminRows.push( `${user.empNo}\t${user.name}\t${where}\t${permissions.join( ', ' )}` );
-            permissions.forEach( ( p ) => covered.add( p ) );
+            // 전체 기능 자리(대표이사)는 빼고 센다. 넣으면 다른 자리에서 빠진 기능이 있어도 항상 "없음"이 된다
+            matched.filter( ( a ) => a.permissions.length < Object.values( AdminPermission ).length )
+                .forEach( ( a ) => a.permissions.forEach( ( p ) => covered.add( p ) ) );
         }
 
         if( DRY_RUN ) continue;
@@ -478,7 +482,7 @@ async function main(){
     console.log( '\n[관리자 배정] 사번\t이름\t자리\t기능' );
     console.log( adminRows.join( '\n' ) || '없음' );
     const uncovered = Object.values( AdminPermission ).filter( ( p ) => !covered.has( p ) );
-    console.log( '[관리자 배정] 담당자가 없는 기능:', uncovered.join( ', ' ) || '없음' );
+    console.log( '[관리자 배정] 대표이사 외에 담당자가 없는 기능:', uncovered.join( ', ' ) || '없음' );
 
     // 집계: 직급 분포, 팀별 팀장 수 (seed 밖의 기존 팀장 포함)
     const positionCount = new Map<string, number>();

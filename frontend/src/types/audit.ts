@@ -62,9 +62,10 @@ export interface AuditLog {
   targetId: number | null;
   actionType: AuditActionType;
   content: string | null;
-  detail: unknown;
-  ipAddress: string | null;
-  userAgent: string | null;
+  // 아래 셋은 슈퍼관리자 응답에만 있다(AUDIT 기능을 받은 ADMIN에게는 키가 없음)
+  detail?: unknown;
+  ipAddress?: string | null;
+  userAgent?: string | null;
   createdAt: string;
   actor: { id: number; name: string; empNo: string } | null; // 로그인 실패 등 작업자가 없으면 null
 }

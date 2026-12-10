@@ -56,7 +56,7 @@ ADMIN이 쓸 수 있는 관리자 기능을 슈퍼관리자가 회원별로 지�
 | `RESERVATIONS` | 예약 관리 | 남의 예약 수정·취소, 지난 예약 삭제 |
 | `APPROVAL_LINES` | 결재라인 관리자 | 위임 없이 모든 결재라인 관리, 모든 결재 문서 열람(전체 문서함), 결재자 교체 |
 | `LEAVES` | 연차 관리 | - |
-| `AUDIT` | 감사 로그, 관리자 대시보드의 최근 관리 활동 (2026-11-18 사용자 결정) | 감사 로그 조회(`GET /common/audit-logs`). 꺼진 애드온의 로그는 제외 |
+| `AUDIT` | 감사 로그, 관리자 대시보드의 최근 관리 활동 (2026-11-18 사용자 결정) | 감사 로그 조회(`GET /common/audit-logs`). 꺼진 애드온의 로그는 제외. **IP·접속 환경·변경 전후 값(`detail`)은 슈퍼관리자만** 받는다(ADMIN 응답에서는 조회 단계에서 뺀다, 2026-12-11 사용자 결정 — 데모 체험 계정에 AUDIT를 주면 다른 방문자의 IP가 보이므로) |
 
 - **저장**: `Users.adminPermissions AdminPermission[]`(기본 빈 배열). ADMIN만 값이 있고, 다른 권한으로 바뀌면 비운다. 애드온 기능 값(시설·예약·결재라인·연차)도 핵심 enum에 둔다(10.1 허용한 타협).
 - **판단 위치**: 권한은 access token payload(`perms`)에 넣는다. `RolesGuard`가 `@RequireAdmin(AdminPermission.X)`를 보고 판단한다(DB 조회 없음). 여러 관리자 화면이 같이 쓰는 조회(부서·직급·직책 목록, 시설 분류·시설 목록)는 `@RequireAdmin()`으로 ADMIN이면 기능과 관계없이 허용한다. 서비스 안의 판단은 `hasAdminPermission(user, X)`(`src/auth/util/admin-permission.util.ts`).
@@ -95,7 +95,7 @@ NestJS의 Guard / Decorator 기반 인증 및 권한 관리를 활용한다.
   - 5회 연속 실패마다 단계 상승: 10분 → 30분 → 1시간(최대). 최대를 짧게 둔 이유는 남이 일부러 틀려서 잠글 수 있기 때문
   - 잠긴 동안은 비밀번호를 확인하지 않고 429. 로그인 성공·관리자 해제(`PATCH /auth/unlock/:userId`)·관리자 비밀번호 초기화 시 초기화
   - 없는 사번도 같은 방식으로 세고(하루 지난 행은 배치로 정리), 응답 메시지는 원인과 무관하게 "사번 또는 비밀번호가 올바르지 않습니다." 없는 사번도 가짜 해시와 비교해 응답 시간으로 등록 여부를 알 수 없게 한다
-  - 감사 로그: 실패마다 `LOGIN_FAILED`, 잠길 때 `LOGIN_LOCKED`, 해제 `LOGIN_UNLOCKED`. 잠긴 동안의 시도는 기록하지 않는다
+  - 감사 로그: 실패마다 `LOGIN_FAILED`, 잠길 때 `LOGIN_LOCKED`, 해제 `LOGIN_UNLOCKED`. 잠긴 동안의 시도는 기록하지 않는다. 입력한 사번은 요약(`content`)이 아니라 `detail`에만 둔다(슈퍼관리자만 봄, 아이디 칸에 비밀번호를 잘못 치는 경우 대비)
 - **IP 요청 수 제한**: `@nestjs/throttler`, 로그인·가입 라우트에만 1분 200회(429, 회사 NAT 뒤 직원들이 IP 하나를 함께 쓰므로 넉넉하게, 2026-11-27 10 → 200). 여러 사번에 한 번씩 시도하는 공격(계정 잠금으로 못 막음)과 감사 로그 폭증을 막는다. 카운터는 서버 메모리(서버 1대 기준)
 - 쿠키 옵션은 `auth/const/refresh-cookie-const.ts`의 `refreshTokenCookieOptions()`로 모은다. `secure`는 `PROTOCOL=https`일 때만 켠다.
 - **로그인 유지 (2026-11-18 사용자 결정)**: 로그인 화면의 체크박스, 기본 해제

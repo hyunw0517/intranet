@@ -31,6 +31,8 @@ import { ChatUserProfileDialog } from "./chat-user-profile-dialog";
 const STICK_THRESHOLD = 80;
 // 맨 위까지 이만큼 남으면 이전 메시지를 미리 불러온다
 const LOAD_OLDER_MARGIN = 200;
+// 스크롤 이벤트가 이만큼(ms) 없으면 멈춘 것으로 본다
+const SCROLL_IDLE_MS = 150;
 
 // 대화 내용 (맨 아래가 최신)
 // - 보고 있는 동안 마지막 메시지까지 읽음 처리한다.
@@ -44,8 +46,29 @@ export function ChatMessageList({ room, userId }: { room: ChatRoomDetail; userId
   const failure = useChatMessagesFailure(room.id);
   const now = useNow(30 * 1000);
 
+  // 받은 이전 메시지는 스크롤이 멈췄을 때 화면에 붙인다(shownPages).
+  // 휠 애니메이션 도중에 붙이면 브라우저가 붙기 전에 정한 목표 위치로 계속 움직여, 새로 붙은 메시지의 맨 위로 튄다.
+  const pageCount = query.data?.pages.length ?? 0;
+  const [shownPages, setShownPages] = useState(() => Math.max(1, pageCount));
+  const waitingToShow = pageCount > shownPages;
+  const lastScrollAtRef = useRef(-Infinity);
+  useEffect(() => {
+    if (!waitingToShow) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const showWhenIdle = () => {
+      const rest = SCROLL_IDLE_MS - (performance.now() - lastScrollAtRef.current);
+      if (rest > 0) timer = setTimeout(showWhenIdle, rest);
+      else setShownPages(pageCount);
+    };
+    timer = setTimeout(showWhenIdle, 0);
+    return () => clearTimeout(timer);
+  }, [waitingToShow, pageCount]);
+
   // 서버 순서(최신 먼저)를 뒤집는다
-  const messages = useMemo(() => (query.data?.pages.flatMap((page) => page.data) ?? []).reverse(), [query.data]);
+  const messages = useMemo(
+    () => (query.data?.pages.slice(0, shownPages).flatMap((page) => page.data) ?? []).reverse(),
+    [query.data, shownPages],
+  );
   const newest = messages.at(-1);
   const oldestId = messages[0]?.id;
   const [profileUserId, setProfileUserId] = useState<number | null>(null); // 사진·이름을 누른 보낸 사람
@@ -106,10 +129,11 @@ export function ChatMessageList({ room, userId }: { room: ChatRoomDetail; userId
   // 이전 메시지 자동으로 이어 받기
   // 불러온 뒤에도 맨 위가 보이면(창이 크거나 메시지가 짧을 때) 다시 관찰을 시작해 이어서 받는다.
   const { hasNextPage, isFetching, fetchNextPage } = query;
+  const loadingOlder = query.isFetchingNextPage || waitingToShow;
   const paused = failure.older || failure.refetch; // 실패하면 버튼을 누를 때까지 멈춘다
   useEffect(() => {
     const top = topRef.current;
-    if (!top || !hasNextPage || isFetching || paused) return;
+    if (!top || !hasNextPage || isFetching || waitingToShow || paused) return;
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) void fetchNextPage({ cancelRefetch: false });
@@ -118,7 +142,7 @@ export function ChatMessageList({ room, userId }: { room: ChatRoomDetail; userId
     );
     observer.observe(top);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetching, paused, fetchNextPage]);
+  }, [hasNextPage, isFetching, waitingToShow, paused, fetchNextPage]);
 
   // ── 수정·삭제 ───────────────────────────────────────
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -168,6 +192,7 @@ export function ChatMessageList({ room, userId }: { room: ChatRoomDetail; userId
         ref={scrollRef}
         onScroll={(e) => {
           const el = e.currentTarget; // 위로 올리면 scrollTop이 음수가 된다
+          lastScrollAtRef.current = performance.now();
           stickRef.current = -el.scrollTop < STICK_THRESHOLD;
         }}
         onPointerDown={(e) => {
@@ -193,10 +218,10 @@ export function ChatMessageList({ room, userId }: { room: ChatRoomDetail; userId
         {/* mb-auto: 메시지가 적으면 위쪽부터 채운다 */}
         <div className="mb-auto px-3 py-2">
           {/* overflow-anchor 제외: 브라우저가 이 버튼을 기준으로 위치를 고정하면 맨 위에 머물러 끝까지 이어 받는다 */}
-          {query.hasNextPage && (
+          {(hasNextPage || waitingToShow) && (
             <div ref={topRef} className="flex justify-center py-2 [overflow-anchor:none]">
-              <Button variant="ghost" size="sm" onClick={() => void fetchNextPage({ cancelRefetch: false })} disabled={query.isFetchingNextPage}>
-                {query.isFetchingNextPage && <Loader2 className="animate-spin" aria-hidden />}
+              <Button variant="ghost" size="sm" onClick={() => void fetchNextPage({ cancelRefetch: false })} disabled={loadingOlder}>
+                {loadingOlder && <Loader2 className="animate-spin" aria-hidden />}
                 이전 메시지
               </Button>
             </div>

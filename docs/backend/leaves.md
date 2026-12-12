@@ -15,7 +15,7 @@
 | `src/approvals/leaves/leaves.module.ts` | 모듈 (결재의 옵션) |
 | `src/approvals/leaves/leave-document.handler.ts` | `LEAVE` 처리기: `directCreate: false`, `onSubmit`·`onFinalApproved` = `assertCanUse`, `onCopy` = 휴가 항목 복사 |
 | `src/approvals/leaves/leave-requests.service.ts` | 신청 생성·수정(결재 `createWithData`·`updateWithData`에 `LeaveRequest` 저장 콜백), 조회, ⭐ `assertCanUse`(회원 잠금 + 시간 겹침 + 하루 합계 + 잔여) |
-| `src/approvals/leaves/leave-grants.service.ts` | 부여 재계산(매일 배치 `@Cron('0 0 0 * * *', Asia/Seoul)` + 관리자 "지금 재계산"), 관리자 조정, 현황 조회 |
+| `src/approvals/leaves/leave-grants.service.ts` | 부여 재계산(매일 배치 `@Cron('0 0 5 * * *', Asia/Seoul)` + 관리자 "지금 재계산"), 관리자 조정, 현황 조회 |
 | `src/approvals/leaves/util/leave-grant.calc.ts` | 순수 함수 `calcBaseQuarters(joinAt, year, asOf)` (매뉴얼 3장) |
 | `src/approvals/leaves/util/leave-request.util.ts` | 순수 함수: 기간·시각·일수 계산(`buildLeavePeriod`), 시간 겹침(`findTimeConflict`), 하루 합계(`findOverbookedDate`), 제목(`leaveTitle`) |
 | `src/approvals/leaves/dto/leave.dto.ts` | 요청 DTO |

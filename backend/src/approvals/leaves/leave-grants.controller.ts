@@ -27,7 +27,7 @@ export class LeaveGrantsController {
     //* 지금 재계산 (매일 배치와 같은 서비스)
     @Post('recalculate')
     @RequireAdmin(AdminPermission.LEAVES)
-    @ApiOperation({ summary: '(관리자) 연차 지금 재계산', description: '매일 00:00 배치와 같은 서비스. 오늘 기준 올해 행을 다시 계산하고, 12월이면 다음 해 행도 만든다. 관리자 조정값은 지워지지 않는다(계산값과 조정값을 나눠 저장). 입사일을 바꾼 뒤 바로 반영할 때 쓴다.' })
+    @ApiOperation({ summary: '(관리자) 연차 지금 재계산', description: '매일 05:00 배치와 같은 서비스. 오늘 기준 올해 행을 다시 계산하고, 12월이면 다음 해 행도 만든다. 관리자 조정값은 지워지지 않는다(계산값과 조정값을 나눠 저장). 입사일을 바꾼 뒤 바로 반영할 때 쓴다.' })
     recalculate( @User() user: Pick<Users, 'id'> ) {
         return this.grantsService.recalculate( user.id );
     }

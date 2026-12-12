@@ -32,10 +32,10 @@ export class LeaveGrantsService {
 
     //! 부여 재계산
 
-    //* 매일 00:00 KST - 월 단위 연차는 입사일 기준이라 월중에 생긴다.
+    //* 매일 05:00 KST (데모 DB 초기화 04:00 뒤) - 월 단위 연차는 입사일 기준이라 월중에 생긴다.
     // 매월 1일에만 돌면 12/2 이후에 생긴 월차가 새해로 넘어가며 빠진다 (지난 연도 행은 바꾸지 않으므로).
     // 멱등이라 한 번 빠져도 그해 안의 다음 실행에서 맞춰진다.
-    @Cron( '0 0 0 * * *', { name: 'leave-grant-daily', timeZone: 'Asia/Seoul' } )
+    @Cron( '0 0 5 * * *', { name: 'leave-grant-daily', timeZone: 'Asia/Seoul' } )
     async dailyRecalculate(){
         try {
             const result = await this.recalculate( null );

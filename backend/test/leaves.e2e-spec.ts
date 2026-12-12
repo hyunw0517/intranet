@@ -339,10 +339,10 @@ describe('휴가', () => {
     });
 
     describe('매일 배치 (@Cron)', () => {
-        it('매일 00:00(KST)에 실행되고, 계산값을 다시 맞추며 감사 로그는 남기지 않는다', async () => {
+        it('매일 05:00(KST)에 실행되고, 계산값을 다시 맞추며 감사 로그는 남기지 않는다', async () => {
             const job = app.get( SchedulerRegistry ).getCronJob( 'leave-grant-daily' );
             const [ first, second ] = job.nextDates( 2 ).map( ( d ) => d.setZone( 'Asia/Seoul' ) );
-            expect([ first.hour, first.minute, first.second ]).toEqual([ 0, 0, 0 ]);
+            expect([ first.hour, first.minute, first.second ]).toEqual([ 5, 0, 0 ]);
             expect( second.diff( first, 'hours' ).hours ).toBe( 24 );
 
             // 계산값을 틀리게 바꿔 두고 실행시켜 실제로 재계산이 도는지 본다

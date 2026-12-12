@@ -29,11 +29,15 @@ import { ChatUserProfileDialog } from "./chat-user-profile-dialog";
 
 // 맨 아래에서 이만큼 안쪽이면 "맨 아래를 보고 있다"로 본다 (새 메시지가 오면 따라 내려간다)
 const STICK_THRESHOLD = 80;
+// 맨 위까지 이만큼 남으면 이전 메시지를 미리 불러온다
+const LOAD_OLDER_MARGIN = 200;
 
 // 대화 내용 (맨 아래가 최신)
 // - 보고 있는 동안 마지막 메시지까지 읽음 처리한다.
 // - 맨 아래를 보고 있거나 내가 보낸 메시지면 따라 내려가고, 위를 읽는 중이면 그대로 둔다.
-// - [이전 메시지]로 위에 붙여도 보던 위치가 유지되게 스크롤을 보정한다.
+// - 맨 위에 가까워지면 이전 메시지를 자동으로 이어 받는다. 실패하면 멈추고 [이전 메시지] 버튼으로 다시 시도한다.
+// - 스크롤 기준이 아래쪽(flex-col-reverse, 맨 아래 = scrollTop 0)이라 위에 메시지가 붙거나
+//   창 크기가 바뀌어도 아래에서부터의 위치가 유지된다.
 export function ChatMessageList({ room, userId }: { room: ChatRoomDetail; userId: number }) {
   const queryClient = useQueryClient();
   const query = useChatMessages(room.id);
@@ -42,7 +46,6 @@ export function ChatMessageList({ room, userId }: { room: ChatRoomDetail; userId
   // 서버 순서(최신 먼저)를 뒤집는다
   const messages = useMemo(() => (query.data?.pages.flatMap((page) => page.data) ?? []).reverse(), [query.data]);
   const newest = messages.at(-1);
-  const oldestId = messages[0]?.id;
   const [profileUserId, setProfileUserId] = useState<number | null>(null); // 사진·이름을 누른 보낸 사람
   // 보낸 사람 프로필 사진: 방 상세의 참여자(+ 나간 1:1 상대)에서 찾는다. 나간 그룹 참여자는 이름 첫 글자
   const profileImageUrls = useMemo(() => {
@@ -65,26 +68,29 @@ export function ChatMessageList({ room, userId }: { room: ChatRoomDetail; userId
   // ── 스크롤 ──────────────────────────────────────────
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
-  const restoreFromBottomRef = useRef<number | null>(null);
+  const topRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el || !newest) return;
-    if (stickRef.current || newest.sender?.id === userId) el.scrollTop = el.scrollHeight;
+    if (stickRef.current || newest.sender?.id === userId) el.scrollTop = 0;
   }, [newest, userId]);
 
-  useLayoutEffect(() => {
-    const el = scrollRef.current;
-    if (!el || restoreFromBottomRef.current === null) return;
-    el.scrollTop = el.scrollHeight - restoreFromBottomRef.current;
-    restoreFromBottomRef.current = null;
-  }, [oldestId]);
-
-  const loadOlder = () => {
-    const el = scrollRef.current;
-    if (el) restoreFromBottomRef.current = el.scrollHeight - el.scrollTop;
-    void query.fetchNextPage();
-  };
+  // 이전 메시지 자동으로 이어 받기
+  // 불러온 뒤에도 맨 위가 보이면(창이 크거나 메시지가 짧을 때) 다시 관찰을 시작해 이어서 받는다.
+  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = query;
+  useEffect(() => {
+    const top = topRef.current;
+    if (!top || !hasNextPage || isFetching || isFetchNextPageError) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) void fetchNextPage({ cancelRefetch: false });
+      },
+      { root: scrollRef.current, rootMargin: `${LOAD_OLDER_MARGIN}px 0px 0px 0px` },
+    );
+    observer.observe(top);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
 
   // ── 수정·삭제 ───────────────────────────────────────
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -110,7 +116,8 @@ export function ChatMessageList({ room, userId }: { room: ChatRoomDetail; userId
   });
 
   if (query.isPending) return <div className="flex-1"><LoadingState /></div>;
-  if (query.isError) {
+  // 이어 받기만 실패한 경우는 받아 둔 대화를 그대로 보여 준다
+  if (query.isLoadingError) {
     return (
       <div className="flex-1 p-4">
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
@@ -122,8 +129,8 @@ export function ChatMessageList({ room, userId }: { room: ChatRoomDetail; userId
     <div
       ref={scrollRef}
       onScroll={(e) => {
-        const el = e.currentTarget;
-        stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_THRESHOLD;
+        const el = e.currentTarget; // 위로 올리면 scrollTop이 음수가 된다
+        stickRef.current = -el.scrollTop < STICK_THRESHOLD;
       }}
       onCopy={(e) => {
         const selection = window.getSelection();
@@ -133,98 +140,102 @@ export function ChatMessageList({ room, userId }: { room: ChatRoomDetail; userId
         e.clipboardData.setData("text/plain", text);
         e.preventDefault();
       }}
-      className="min-h-0 flex-1 overflow-y-auto px-3 py-2"
+      className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto"
       role="log"
       aria-label="대화 내용"
     >
-      {query.hasNextPage && (
-        <div className="flex justify-center py-2">
-          <Button variant="ghost" size="sm" onClick={loadOlder} disabled={query.isFetchingNextPage}>
-            {query.isFetchingNextPage && <Loader2 className="animate-spin" aria-hidden />}
-            이전 메시지
-          </Button>
-        </div>
-      )}
-      {messages.length === 0 && <p className="py-16 text-center text-sm text-muted-foreground">첫 메시지를 보내 보세요.</p>}
+      {/* mb-auto: 메시지가 적으면 위쪽부터 채운다 */}
+      <div className="mb-auto px-3 py-2">
+        {/* overflow-anchor 제외: 브라우저가 이 버튼을 기준으로 위치를 고정하면 맨 위에 머물러 끝까지 이어 받는다 */}
+        {query.hasNextPage && (
+          <div ref={topRef} className="flex justify-center py-2 [overflow-anchor:none]">
+            <Button variant="ghost" size="sm" onClick={() => void fetchNextPage({ cancelRefetch: false })} disabled={query.isFetchingNextPage}>
+              {query.isFetchingNextPage && <Loader2 className="animate-spin" aria-hidden />}
+              이전 메시지
+            </Button>
+          </div>
+        )}
+        {messages.length === 0 && <p className="py-16 text-center text-sm text-muted-foreground">첫 메시지를 보내 보세요.</p>}
 
-      {messages.map((message, i) => {
-        const prev = messages[i - 1];
-        const showDate = !prev || messageDate(prev.createdAt) !== messageDate(message.createdAt);
-        const mine = message.sender?.id === userId;
-        const showName =
-          !mine && message.type !== "SYSTEM" && (showDate || !prev || prev.type === "SYSTEM" || prev.sender?.id !== message.sender?.id);
-        // 같은 사람이 같은 분에 이어 보냈으면 마지막 메시지에만 시각을 쓴다
-        const next = messages[i + 1];
-        const showTime = !next || !sameMinuteGroup(message, next);
-        // 본인 메시지, 보낸 뒤 5분 이내: 텍스트는 수정·삭제, 파일은 삭제만 (이미지 묶음은 통째로)
-        const deletable =
-          mine && message.type !== "SYSTEM" && !message.deleted && now - new Date(message.createdAt).getTime() < CHAT_EDIT_LIMIT_MS;
-        const editable = deletable && message.type === "TEXT";
+        {messages.map((message, i) => {
+          const prev = messages[i - 1];
+          const showDate = !prev || messageDate(prev.createdAt) !== messageDate(message.createdAt);
+          const mine = message.sender?.id === userId;
+          const showName =
+            !mine && message.type !== "SYSTEM" && (showDate || !prev || prev.type === "SYSTEM" || prev.sender?.id !== message.sender?.id);
+          // 같은 사람이 같은 분에 이어 보냈으면 마지막 메시지에만 시각을 쓴다
+          const next = messages[i + 1];
+          const showTime = !next || !sameMinuteGroup(message, next);
+          // 본인 메시지, 보낸 뒤 5분 이내: 텍스트는 수정·삭제, 파일은 삭제만 (이미지 묶음은 통째로)
+          const deletable =
+            mine && message.type !== "SYSTEM" && !message.deleted && now - new Date(message.createdAt).getTime() < CHAT_EDIT_LIMIT_MS;
+          const editable = deletable && message.type === "TEXT";
 
-        return (
-          <Fragment key={message.id}>
-            {showDate && (
-              <p data-copy-date={messageDate(message.createdAt)} className="my-3 text-center text-xs text-muted-foreground">
-                <span className="rounded-full bg-muted px-2.5 py-0.5">{messageDate(message.createdAt)}</span>
-              </p>
-            )}
-            {message.type === "SYSTEM" ? (
-              <p className="my-2 text-center text-xs text-muted-foreground select-none">{message.content}</p>
-            ) : editingId === message.id ? (
-              <MessageEditForm
-                initial={message.content ?? ""}
-                pending={update.isPending}
-                onCancel={() => setEditingId(null)}
-                onSave={(content) => update.mutate({ id: message.id, content })}
-              />
-            ) : (
-              <MessageBubble
-                message={message}
-                mine={mine}
-                showName={showName}
-                showTime={showTime}
-                senderImageUrl={message.sender ? profileImageUrls.get(message.sender.id) : undefined}
-                onSenderClick={setProfileUserId}
-                unread={unreadReaders(message, room.members)}
-                actions={
-                  deletable ? (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          className="text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
-                          aria-label="메시지 메뉴"
-                        >
-                          <MoreHorizontal />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        {editable && <DropdownMenuItem onSelect={() => setEditingId(message.id)}>수정</DropdownMenuItem>}
-                        <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(message)}>
-                          삭제
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  ) : null
-                }
-              />
-            )}
-          </Fragment>
-        );
-      })}
+          return (
+            <Fragment key={message.id}>
+              {showDate && (
+                <p data-copy-date={messageDate(message.createdAt)} className="my-3 text-center text-xs text-muted-foreground">
+                  <span className="rounded-full bg-muted px-2.5 py-0.5">{messageDate(message.createdAt)}</span>
+                </p>
+              )}
+              {message.type === "SYSTEM" ? (
+                <p className="my-2 text-center text-xs text-muted-foreground select-none">{message.content}</p>
+              ) : editingId === message.id ? (
+                <MessageEditForm
+                  initial={message.content ?? ""}
+                  pending={update.isPending}
+                  onCancel={() => setEditingId(null)}
+                  onSave={(content) => update.mutate({ id: message.id, content })}
+                />
+              ) : (
+                <MessageBubble
+                  message={message}
+                  mine={mine}
+                  showName={showName}
+                  showTime={showTime}
+                  senderImageUrl={message.sender ? profileImageUrls.get(message.sender.id) : undefined}
+                  onSenderClick={setProfileUserId}
+                  unread={unreadReaders(message, room.members)}
+                  actions={
+                    deletable ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            className="text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+                            aria-label="메시지 메뉴"
+                          >
+                            <MoreHorizontal />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {editable && <DropdownMenuItem onSelect={() => setEditingId(message.id)}>수정</DropdownMenuItem>}
+                          <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(message)}>
+                            삭제
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : null
+                  }
+                />
+              )}
+            </Fragment>
+          );
+        })}
 
-      <ConfirmDialog
-        open={deleting !== null}
-        onOpenChange={(open) => !open && setDeleting(null)}
-        title="메시지를 삭제할까요?"
-        description="대화 상대에게도 '삭제된 메시지입니다'로 표시됩니다."
-        confirmLabel="삭제"
-        destructive
-        pending={remove.isPending}
-        onConfirm={() => deleting && remove.mutate(deleting.id)}
-      />
-      <ChatUserProfileDialog userId={profileUserId} onClose={() => setProfileUserId(null)} />
+        <ConfirmDialog
+          open={deleting !== null}
+          onOpenChange={(open) => !open && setDeleting(null)}
+          title="메시지를 삭제할까요?"
+          description="대화 상대에게도 '삭제된 메시지입니다'로 표시됩니다."
+          confirmLabel="삭제"
+          destructive
+          pending={remove.isPending}
+          onConfirm={() => deleting && remove.mutate(deleting.id)}
+        />
+        <ChatUserProfileDialog userId={profileUserId} onClose={() => setProfileUserId(null)} />
+      </div>
     </div>
   );
 }

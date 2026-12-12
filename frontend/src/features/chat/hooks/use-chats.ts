@@ -60,7 +60,7 @@ export function useChatRoom(roomId: number) {
 
 const MESSAGE_PAGE_SIZE = 30;
 
-// 메시지 (최신순 커서, [이전 메시지]로 이어 받기)
+// 메시지 (최신순 커서, 위로 올리면 이어 받기)
 // 캐시는 서버 순서대로 두고 화면이 뒤집어 그린다.
 // 새 메시지·수정·삭제는 소켓 이벤트로 캐시를 직접 고친다 (다시 받으면 깜빡이고 스크롤이 튄다).
 export function useChatMessages(roomId: number) {
@@ -95,11 +95,22 @@ export function useChatUserSearch(search: string) {
 
 type MessagePages = InfiniteData<CursorResult<ChatMessage>, string | undefined>;
 
+// 이어 받는 중이면 요청을 시작할 때의 캐시에 새 페이지를 붙인 값이 나중에 덮어써서, 그사이 고친 내용이 사라진다.
+// 그래서 요청이 끝난 뒤 한 번 더 적용한다 (update는 두 번 적용해도 결과가 같아야 한다).
+function updateMessages(queryClient: QueryClient, roomId: number, update: (data: MessagePages) => MessagePages) {
+  const queryKey = chatKeys.messages(roomId);
+  const apply = () => queryClient.setQueryData<MessagePages>(queryKey, (data) => data && update(data));
+  apply();
+
+  const query = queryClient.getQueryCache().find({ queryKey });
+  if (query?.state.fetchStatus !== "idle") void query?.promise?.catch(() => undefined).then(apply);
+}
+
 // 새 메시지를 맨 앞(최신)에 넣는다. 보내기 응답과 소켓 푸시가 둘 다 오므로 이미 있으면 넣지 않는다.
 // 아직 그 방을 연 적이 없어 캐시가 없으면 아무것도 하지 않는다(열 때 처음부터 받는다).
 export function addMessageToCache(queryClient: QueryClient, message: ChatMessage) {
-  queryClient.setQueryData<MessagePages>(chatKeys.messages(message.roomId), (data) => {
-    if (!data || data.pages.length === 0) return data;
+  updateMessages(queryClient, message.roomId, (data) => {
+    if (data.pages.length === 0) return data;
     if (data.pages.some((page) => page.data.some((m) => m.id === message.id))) return data;
     const [first, ...rest] = data.pages;
     return { ...data, pages: [{ ...first, data: [message, ...first.data] }, ...rest] };
@@ -113,16 +124,13 @@ export function patchMessageInCache(
   messageId: number,
   patch: (message: ChatMessage) => ChatMessage,
 ) {
-  queryClient.setQueryData<MessagePages>(chatKeys.messages(roomId), (data) => {
-    if (!data) return data;
-    return {
-      ...data,
-      pages: data.pages.map((page) => ({
-        ...page,
-        data: page.data.map((m) => (m.id === messageId ? patch(m) : m)),
-      })),
-    };
-  });
+  updateMessages(queryClient, roomId, (data) => ({
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      data: page.data.map((m) => (m.id === messageId ? patch(m) : m)),
+    })),
+  }));
 }
 
 // 누가 어디까지 읽었는지 (room:read) → 방 상세의 참여자 값만 바꾼다. 값은 앞으로만 움직인다.

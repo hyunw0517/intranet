@@ -10,7 +10,8 @@
     ├── <AuthBackground />   fixed, -z-10, 라이트/다크 이미지를 CSS 배경으로
     │     └── 이미지 층: 화면보다 24px 크게(-inset-6), 마우스와 반대로 최대 16px 이동
     ├── 우측 상단 테마 버튼   헤더와 같은 ThemeToggle(라이트·다크·시스템), 반투명 바탕(bg-background/70 + blur)
-    └── 카드 (기존 그대로 + shadow-lg)
+    ├── 카드 (기존 그대로 + shadow-lg, my-auto로 세로 가운데)
+    └── <AuthFooter />   하단 저작권·데모 안내·GitHub 링크
 ```
 
 - 로그인 전에도 테마를 바꿔 배경(낮·야경)을 고를 수 있다. 선택은 `next-themes`가 localStorage에 저장하므로 로그인 후 화면에도 이어진다.
@@ -22,6 +23,7 @@
 | 파일 | 역할 |
 |---|---|
 | `frontend/src/features/auth/components/auth-background.tsx` | 배경 + parallax (클라이언트 컴포넌트) |
+| `frontend/src/features/auth/components/auth-footer.tsx` | 하단 한 줄 안내 (서버 컴포넌트). 고정 위치가 아니라 카드 아래에 이어져, 가입 폼이 길어도 겹치지 않음 |
 | `frontend/src/app/(auth)/layout.tsx` | 배경을 넣고, `isolate`로 배경이 바탕색 위·카드 아래에 그려지게 함 |
 | `frontend/public/images/auth/login-city-light.webp` | 라이트 모드 (낮) |
 | `frontend/public/images/auth/login-city-dark.webp` | 다크 모드 (야경) |

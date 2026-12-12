@@ -142,7 +142,7 @@ describe('휴가', () => {
             // 다음 해 행이 없을 때: 조정 404, 다음 해 연차 상신은 부여 0으로 거부
             await http().patch( `/approvals/leaves/grants/${ids.e}` ).set( auth( token.admin ) ).send({ year: next, adjustDays: 1, adjustReason: '이월', permanentDays: 0 }).expect( 404 );
 
-            // 기준일을 API로 바꿀 수 없어 서비스를 직접 부른다 (12/1 월 배치와 같음)
+            // 기준일을 API로 바꿀 수 없어 서비스를 직접 부른다 (12/1 배치와 같음)
             const result = await app.get( LeaveGrantsService ).recalculate( null, `${year}-12-01` );
             expect( result.years ).toEqual([ { year, count: 7 }, { year: next, count: 7 } ]); // 위 테스트의 올해 입사자 포함
 
@@ -338,16 +338,23 @@ describe('휴가', () => {
         });
     });
 
-    describe('월 배치 (@Cron)', () => {
-        it('스케줄러에 등록되고 다음 실행은 매월 1일 00:00(KST), 실행하면 재계산 감사 로그가 "월 배치"로 남는다', async () => {
-            const job = app.get( SchedulerRegistry ).getCronJob( 'leave-grant-monthly' );
-            const next = job.nextDate().setZone( 'Asia/Seoul' );
-            expect([ next.day, next.hour, next.minute, next.second ]).toEqual([ 1, 0, 0, 0 ]);
+    describe('매일 배치 (@Cron)', () => {
+        it('매일 00:00(KST)에 실행되고, 계산값을 다시 맞추며 감사 로그는 남기지 않는다', async () => {
+            const job = app.get( SchedulerRegistry ).getCronJob( 'leave-grant-daily' );
+            const [ first, second ] = job.nextDates( 2 ).map( ( d ) => d.setZone( 'Asia/Seoul' ) );
+            expect([ first.hour, first.minute, first.second ]).toEqual([ 0, 0, 0 ]);
+            expect( second.diff( first, 'hours' ).hours ).toBe( 24 );
 
-            // 지금 한 번 실행시켜 실제로 재계산이 도는지 본다 (작업자 없음 = 월 배치)
-            const before = await prisma.audit.count({ where: { content: { contains: '월 배치' } } });
+            // 계산값을 틀리게 바꿔 두고 실행시켜 실제로 재계산이 도는지 본다
+            const where = { userId_year: { userId: ids.a, year } };
+            const { baseDays } = await prisma.leaveGrant.findUniqueOrThrow({ where });
+            await prisma.leaveGrant.update({ where, data: { baseDays: 1 } });
+            const auditWhere = { content: { startsWith: '연차 재계산' } };
+            const before = await prisma.audit.count({ where: auditWhere });
+
             void job.fireOnTick();
-            await waitFor( async () => ( await prisma.audit.count({ where: { content: { contains: '월 배치' } } }) ) > before );
+            await waitFor( async () => ( await prisma.leaveGrant.findUniqueOrThrow({ where }) ).baseDays.equals( baseDays ) );
+            expect( await prisma.audit.count({ where: auditWhere }) ).toBe( before );
         });
     });
 });

@@ -7,7 +7,7 @@ import { recalculateLeaveGrants } from "@/services/api/leave-grants";
 import { useAdminLeaveMutation } from "../../hooks/use-admin-leaves";
 
 // 입사일을 바꾼 뒤 띄우는 안내 (휴가 옵션이 켜져 있을 때만)
-// 연차 부여는 저장해 둔 값이라 다음 월 배치 전까지는 그대로다.
+// 연차 부여는 저장해 둔 값이라 다음 배치(매일 00시) 전까지는 그대로다.
 // [지금 재계산]은 전체 회원의 계산값을 다시 계산한다 (조정값은 유지).
 export function JoinAtLeaveDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   // 연차 관리 화면 목록도 함께 다시 조회되게 같은 mutation 훅을 쓴다
@@ -31,7 +31,7 @@ export function JoinAtLeaveDialog({ open, onOpenChange }: { open: boolean; onOpe
       title="입사일이 변경되었습니다"
       description={
         <>
-          연차 부여 일수는 입사일로 계산합니다. 바뀐 입사일은 다음 달 1일 00시 연차 재계산 때 반영됩니다.
+          연차 부여 일수는 입사일로 계산합니다. 바뀐 입사일은 다음 날 00시 연차 재계산 때 반영됩니다.
           <br />
           지금 바로 반영하려면 [지금 재계산]을 누르세요. 관리자가 조정한 일수는 그대로 유지됩니다.
         </>

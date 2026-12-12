@@ -32,10 +32,11 @@ export class LeaveGrantsService {
 
     //! 부여 재계산
 
-    //* 매월 1일 00:00 KST - 1년 미만 월 단위 연차가 매달 늘고 연도 중 입사자도 있어서 매월 돈다.
-    // 멱등이라 한 번 빠져도 다음 실행에서 맞춰진다.
-    @Cron( '0 0 0 1 * *', { name: 'leave-grant-monthly', timeZone: 'Asia/Seoul' } )
-    async monthlyRecalculate(){
+    //* 매일 00:00 KST - 월 단위 연차는 입사일 기준이라 월중에 생긴다.
+    // 매월 1일에만 돌면 12/2 이후에 생긴 월차가 새해로 넘어가며 빠진다 (지난 연도 행은 바꾸지 않으므로).
+    // 멱등이라 한 번 빠져도 그해 안의 다음 실행에서 맞춰진다.
+    @Cron( '0 0 0 * * *', { name: 'leave-grant-daily', timeZone: 'Asia/Seoul' } )
+    async dailyRecalculate(){
         try {
             const result = await this.recalculate( null );
             this.logger.log( `연차 재계산 완료: ${result.years.map( ( y ) => `${y.year}년 ${y.count}명` ).join( ', ' )} (기준일 ${result.asOf})` );
@@ -45,6 +46,7 @@ export class LeaveGrantsService {
     }
 
     //* 올해(12월이면 다음 해도) baseDays 재계산 (배치·"지금 재계산" 공용, adjustDays는 그대로)
+    // 감사 로그는 관리자가 실행했을 때만 남긴다 (actorId null = 배치, 매일 1행씩 쌓이지 않게 서버 로그로만)
     // 대상: 삭제·퇴사가 아닌 USER/ADMIN 중 입사일이 있는 회원 (휴직 포함)
     async recalculate( actorId: number | null, asOf = kstDateString( new Date() ) ){
         const years = recalcYears( asOf );
@@ -77,12 +79,14 @@ export class LeaveGrantsService {
                     update: { baseDays: row.baseDays, permanentDays: row.permanentDays },
                 });
             }
-            await this.audit.log({
-                actionType: AuditActionType.UPDATE,
-                content: `연차 재계산: ${summaryText} (기준일 ${asOf}${actorId === null ? ', 월 배치' : ''})`,
-                detail: { asOf, counts },
-                actorId,
-            }, tx );
+            if ( actorId !== null ) {
+                await this.audit.log({
+                    actionType: AuditActionType.UPDATE,
+                    content: `연차 재계산: ${summaryText} (기준일 ${asOf})`,
+                    detail: { asOf, counts },
+                    actorId,
+                }, tx );
+            }
         }, { timeout: 60_000 });
 
         // year·count = 올해, years = 계산한 연도별 인원 (12월이면 다음 해 포함)

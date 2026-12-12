@@ -1,6 +1,7 @@
 "use client";
 
-import { useInfiniteQuery, useQuery, type InfiniteData, type QueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { hashKey, useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import {
   fetchChatMessages,
   fetchChatRoom,
@@ -71,6 +72,27 @@ export function useChatMessages(roomId: number) {
     getNextPageParam: (lastPage) => lastPage.meta.nextCursor ?? undefined,
     staleTime: Infinity, // 소켓이 최신으로 유지한다. 다시 연결되면 chatKeys.all 무효화로 새로 받는다.
   });
+}
+
+// 대화를 보는 동안 메시지 요청이 실패했는지 (older = 이전 메시지 이어 받기, refetch = 다시 연결된 뒤 새로 받기)
+// 쿼리의 오류 상태는 소켓 메시지로 캐시를 고치면 지워지므로 따로 기억하고, 같은 요청이 성공해야 풀린다.
+export function useChatMessagesFailure(roomId: number) {
+  const queryClient = useQueryClient();
+  const [failure, setFailure] = useState({ older: false, refetch: false });
+
+  useEffect(() => {
+    const hash = hashKey(chatKeys.messages(roomId));
+    return queryClient.getQueryCache().subscribe((event) => {
+      if (event.type !== "updated" || event.query.queryHash !== hash) return;
+      const { action } = event;
+      const failed = action.type === "error";
+      if (!failed && (action.type !== "success" || action.manual)) return; // manual = 캐시 직접 수정
+      const kind = event.query.state.fetchMeta?.fetchMore ? "older" : "refetch";
+      setFailure((prev) => (prev[kind] === failed ? prev : { ...prev, [kind]: failed }));
+    });
+  }, [queryClient, roomId]);
+
+  return failure;
 }
 
 // 파일 보관함 (최신순, [더 보기]로 이어 받기)

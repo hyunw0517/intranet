@@ -15,7 +15,7 @@
 | `src/approvals/leaves/leaves.module.ts` | 모듈 (결재의 옵션) |
 | `src/approvals/leaves/leave-document.handler.ts` | `LEAVE` 처리기: `directCreate: false`, `onSubmit`·`onFinalApproved` = `assertCanUse`, `onCopy` = 휴가 항목 복사 |
 | `src/approvals/leaves/leave-requests.service.ts` | 신청 생성·수정(결재 `createWithData`·`updateWithData`에 `LeaveRequest` 저장 콜백), 조회, ⭐ `assertCanUse`(회원 잠금 + 시간 겹침 + 하루 합계 + 잔여) |
-| `src/approvals/leaves/leave-grants.service.ts` | 부여 재계산(월 배치 `@Cron('0 0 0 1 * *', Asia/Seoul)` + 관리자 "지금 재계산"), 관리자 조정, 현황 조회 |
+| `src/approvals/leaves/leave-grants.service.ts` | 부여 재계산(매일 배치 `@Cron('0 0 5 * * *', Asia/Seoul)` + 관리자 "지금 재계산"), 관리자 조정, 현황 조회 |
 | `src/approvals/leaves/util/leave-grant.calc.ts` | 순수 함수 `calcBaseQuarters(joinAt, year, asOf)` (매뉴얼 3장) |
 | `src/approvals/leaves/util/leave-request.util.ts` | 순수 함수: 기간·시각·일수 계산(`buildLeavePeriod`), 시간 겹침(`findTimeConflict`), 하루 합계(`findOverbookedDate`), 제목(`leaveTitle`) |
 | `src/approvals/leaves/dto/leave.dto.ts` | 요청 DTO |
@@ -61,7 +61,7 @@
 
 ## 6. 부여 재계산·조정
 
-- 대상: 삭제·퇴사가 아닌 USER/ADMIN 중 입사일이 있는 회원(휴직 포함). 올해 행(12월이면 다음 해 행도, `recalcYears`)을 upsert하고 `baseDays`만 바꾼다. 한 트랜잭션 + 감사 로그 1행(`AuditTargetType.LEAVE`, 배치는 작업자 없음).
+- 대상: 삭제·퇴사가 아닌 USER/ADMIN 중 입사일이 있는 회원(휴직 포함). 올해 행(12월이면 다음 해 행도, `recalcYears`)을 upsert하고 `baseDays`만 바꾼다. 한 트랜잭션 + 감사 로그 1행(`AuditTargetType.LEAVE`, 관리자가 실행했을 때만. 매일 도는 배치는 서버 로그에만 남긴다).
 - 조정: 올해·다음 해 행만(지난 연도 400), 행이 없으면 404(재계산 먼저 / 다음 해는 12월부터). 부여 합계(계산값 + 영구 + 매년) < 0이면 400(25일 한도 없음), 잔여 음수는 허용. 감사 로그에 변경 전후 값.
 - 영구 조정(2026-11-12): `LeaveUserSetting`(회원당 1행) 저장 → 올해 이후 행의 `permanentDays`를 같은 트랜잭션에서 갱신(입사한 해 행은 0, `permanentFor`). 재계산은 `baseDays`와 함께 `permanentDays`도 회원 설정에서 복사한다. 연도 행에 복사해 두는 이유: 영구값을 바꿔도 지난 연도 부여 기록(연차수당 근거)이 변하지 않게. 마이그레이션 `20261112220000_leave_permanent_adjust`
 

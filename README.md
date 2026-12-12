@@ -94,30 +94,6 @@ PHP로 5년 동안 기관 시스템을 운영하며 자주 부딪혔던 문제(�
 
 ## 아키텍처
 
-### 운영 배포 구조
-
-```mermaid
-flowchart LR
-    U[사용자] -->|HTTPS 443| N[Nginx]
-
-    subgraph EC2["AWS EC2 (Docker Compose)"]
-        N -->|/| F[intranet-frontend<br/>Next.js :3000]
-        N -->|/api| B[intranet-backend<br/>NestJS :3100]
-        N -->|/api/socket.io<br/>WebSocket| B
-        F -->|/api rewrite| B
-        B -->|5432| P[(intranet-db<br/>PostgreSQL 18, intranet)]
-    end
-
-    B -->|첨부, 이미지| S3[(AWS S3)]
-```
-
-- 외부에는 Nginx(80/443)만 노출하고, 애플리케이션은 Docker 내부 네트워크로만 접근합니다. 보안 그룹은 22 / 80 / 443만 엽니다.
-- Frontend와 Backend는 **별도 컨테이너**로 운영해 한쪽만 따로 빌드하고 재배포할 수 있게 했습니다.
-- HTTPS는 Nginx에서 처리합니다(Let's Encrypt, 자동 갱신). HTTP로 들어오면 HTTPS로 이동합니다.
-- 배포는 PC에서 arm64 이미지를 빌드해 GHCR에 올리고, 서버에서 `deploy.sh <태그>` 한 줄로 그 태그의 설정 파일과 이미지를 받아 교체합니다. 서버에서는 빌드하지 않습니다.
-- 데모 DB는 매일 새벽 기준 덤프로 복원합니다(한 트랜잭션, 실패하면 롤백).
-- DB는 같은 EC2의 PostgreSQL 컨테이너에 두고 포트를 외부에 열지 않습니다. 데모 데이터는 매일 초기화해 지킬 데이터가 적어, 비용 때문에 RDS 대신 이렇게 두었습니다. 프로젝트 규모가 커지거나 실제 데이터를 받으면 RDS로 옮깁니다(앱은 접속 주소만 바뀝니다).
-
 ### 백엔드 모듈 구조: 핵심 + 애드온
 
 ```mermaid
@@ -149,6 +125,27 @@ flowchart TB
 - **의존 방향**: 애드온 → 핵심은 허용, 핵심 → 애드온은 금지. 결재 본체는 휴가 모듈을 import하지 않고, 휴가가 결재에 **문서 유형별 처리기**를 등록합니다.
 - 과제 관리도 결재를 import하지 않습니다. 견적서 결재 연동은 연결 모듈(`projects-approval`)에만 두고, 과제 관리와 결재가 **둘 다 켜졌을 때만** 등록합니다. 결재가 꺼져 있으면 견적서를 과제 관리에서 직접 확정합니다.
 - 설정이 잘못되면(결재를 끄고 휴가만 켬) 서버가 시작 단계에서 멈춥니다.
+
+### 운영 배포 구조
+
+```mermaid
+flowchart LR
+    U[사용자] -->|HTTPS 443| N[Nginx]
+
+    subgraph EC2["AWS EC2 (Docker Compose)"]
+        N -->|/| F[intranet-frontend<br/>Next.js :3000]
+        N -->|/api| B[intranet-backend<br/>NestJS :3100]
+        N -->|/api/socket.io<br/>WebSocket| B
+        F -->|/api rewrite| B
+        B -->|5432| P[(intranet-db<br/>PostgreSQL 18, intranet)]
+    end
+
+    B -->|첨부, 이미지| S3[(AWS S3)]
+```
+
+- 외부에는 Nginx(80/443)만 노출하고, HTTPS(Let's Encrypt, 자동 갱신)도 Nginx에서 처리합니다.
+- Frontend, Backend, DB는 **별도 컨테이너**로 운영하고, DB 포트는 외부에 열지 않습니다.
+- PC에서 빌드한 이미지를 GHCR에 올리고, 서버에서 `deploy.sh <태그>`로 교체합니다. 서버에서는 빌드하지 않습니다.
 
 ---
 

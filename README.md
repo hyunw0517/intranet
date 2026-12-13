@@ -21,7 +21,7 @@
   - 데모 데이터는 **매일 새벽 4시(KST)에 초기화**됩니다. 글 작성, 결재, 회원 관리 등 자유롭게 써 보셔도 됩니다.
   - 일부 계정은 가입 승인 전, 휴직, 퇴사 상태라 로그인되지 않습니다(관리자 화면에서 확인할 수 있습니다).
   - 감사 로그의 IP, 변경 내용은 슈퍼관리자만 볼 수 있어, 체험 계정으로는 요약만 보입니다.
-- **API 문서 (Swagger)**: https://intranet.hyunwlab.com/api/docs (Basic 인증으로 보호합니다. 계정은 지원 서류에 적었습니다)
+- **API 문서 (Swagger)**: https://intranet.hyunwlab.com/api/docs (Basic 인증으로 보호합니다. 계정 정보는 요청 시 별도로 공유드립니다.)
 
 - **포트폴리오 (Notion)**: https://thoracic-sign-2d6.notion.site/3faf2fb1bc4080cbba45e591d9c1bdf9 (의사결정, 트러블슈팅, ERD)
 

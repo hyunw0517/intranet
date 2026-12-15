@@ -1,5 +1,7 @@
 # 기업 인트라넷 (Intranet)
 
+[![CI](https://github.com/hyunw0517/intranet/actions/workflows/ci.yml/badge.svg)](https://github.com/hyunw0517/intranet/actions/workflows/ci.yml)
+
 > 게시판·시설 예약·전자결재·휴가·채팅·과제 관리를 갖춘 기업 인트라넷 웹 시스템
 > NestJS + Next.js + PostgreSQL + Prisma, AWS EC2에 Docker Compose로 배포
 
@@ -145,7 +147,7 @@ flowchart LR
 
 - 외부에는 Nginx(80/443)만 노출하고, HTTPS(Let's Encrypt, 자동 갱신)도 Nginx에서 처리합니다.
 - Frontend, Backend, DB는 **별도 컨테이너**로 운영하고, DB 포트는 외부에 열지 않습니다.
-- PC에서 빌드한 이미지를 GHCR에 올리고, 서버에서 `deploy.sh <태그>`로 교체합니다. 서버에서는 빌드하지 않습니다.
+- GitHub Actions: PR과 `main`은 CI(lint, 타입 검사, 단위·e2e 테스트, 빌드)를 거치고, `vX.Y.Z` 태그를 push하면 arm64 이미지를 빌드해 GHCR에 올린 뒤 AWS SSM으로 서버의 `deploy.sh <태그>`를 실행합니다. SSH 포트를 열지 않고, AWS 키도 저장하지 않습니다(OIDC).
 
 ---
 

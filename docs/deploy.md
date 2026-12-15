@@ -1,8 +1,16 @@
 # 배포 루틴
 
-새 버전을 올릴 때 위에서부터 따라 한다.
+새 버전은 **태그를 push하면 GitHub Actions가 서버까지 배포한다.** 아래 순서대로 따라 한다.
 
-## 1. 검증하고 main에 합치기 (PC)
+```text
+PR → CI(.github/workflows/ci.yml) → main merge → 태그 push
+   → Deploy(.github/workflows/deploy.yml): 태그 확인 → 같은 커밋으로 CI → arm64 이미지 2개 빌드·검사·GHCR → EC2에서 deploy.sh <태그>
+```
+
+## 1. 검증하고 main에 합치기
+
+- PR을 만들거나 `main`에 push하면 CI가 자동으로 돈다: 백엔드 lint·typecheck·단위 테스트·e2e(PostgreSQL 18 서비스 컨테이너)·build, 프론트 lint·typecheck·build.
+- CI가 통과하면 작업 브랜치를 `main`에 merge한다. PC에서 미리 돌려 보려면 같은 명령을 쓴다.
 
 ```powershell
 # backend
@@ -11,31 +19,32 @@ npm run typecheck; npm test; npm run test:e2e
 npm run typecheck; npm run lint:check
 ```
 
-- 통과하면 작업 브랜치를 `main`에 merge하고 push한다.
-- 새 환경변수가 생겼으면 메모해 둔다. 서버에서 먼저 넣어야 한다.
+- 새 환경변수가 생겼으면 메모해 둔다. **태그를 달기 전에** 서버에 먼저 넣어야 한다(3장).
 
-## 2. 태그 달고 이미지 올리기 (PC)
+## 2. 태그 달기 (PC)
 
 ```powershell
-git tag v1.0.3
-git push origin v1.0.3
-
-git status   # 바뀐 파일이 없어야 한다. 스크립트는 지금 폴더의 파일로 빌드한다
-
-.\scripts\build-backend.ps1 v1.0.3 -Push
-.\scripts\build-frontend.ps1 v1.0.3 -Push
+git switch main; git pull
+git tag v1.0.6
+git push origin v1.0.6
 ```
 
-- **백엔드·프론트 둘 다 그 태그로 올린다.** 서버의 `deploy.sh`가 두 이미지를 모두 그 태그로 받기 때문이다. 바뀌지 않은 쪽은 빌드 캐시로 금방 끝난다.
-- **설정 파일만 바뀌어도(compose·nginx·스크립트) 새 태그를 단다.** `deploy.sh`는 `main`이 아니라 태그 시점의 파일을 받으므로, 태그 없이 고친 설정은 서버에 가지 않는다. 이때도 이미지를 새 태그로 올린다(코드가 같으면 캐시로 끝난다).
-- PowerShell에서 빌드 스크립트 출력을 `2>$null`·`2>&1`로 돌리지 않는다. Docker 로그가 stderr로 나와 성공해도 실패로 처리된다.
+- 태그 push가 곧 배포 지시다. GitHub의 **Actions → Deploy**에서 진행을 본다(10~20분).
+- 태그는 `vX.Y.Z` 형식이고 **`main`에 들어간 커밋**에만 단다. 아니면 첫 단계에서 멈춘다.
+- **같은 태그는 다시 쓰지 않는다.** GHCR에 그 태그 이미지가 이미 있으면 덮어쓰지 않고 멈춘다(Actions 이전에 PC에서 올린 `v1.0.0`~`v1.0.5`도 마찬가지). 고친 내용은 새 버전 태그로 올린다.
+- **설정 파일만 바뀌어도(compose·nginx·스크립트) 새 태그를 단다.** `deploy.sh`는 `main`이 아니라 태그 시점의 파일을 받는다. 이미지는 코드가 같아도 새 태그로 다시 만든다(빌드 캐시로 금방 끝난다).
+- 백엔드·프론트 이미지는 항상 둘 다 그 태그로 만든다. 서버의 `deploy.sh`가 두 이미지를 같은 태그로 받기 때문이다.
+
+**중간에 실패하면** 실패한 실행 화면에서 **Re-run failed jobs**를 누른다. 이미 이 커밋으로 올라간 이미지는 건너뛰고(이미지 라벨 `org.opencontainers.image.revision`으로 확인), 남은 단계만 다시 한다. 코드를 고쳐야 하는 실패라면 고친 뒤 새 태그를 단다.
 
 ## 3. 서버에 반영
 
-서버에 접속해 `~/intranet`에서 한다(접속·폴더 구성은 6장).
+Deploy의 마지막 job이 AWS SSM으로 서버에 명령을 보내 `ubuntu` 사용자로 `~/intranet/scripts/deploy.sh <태그>`를 실행하고, 끝날 때까지 기다려 결과로 성공·실패를 정한다(서버 출력이 Actions 로그에 남는다). SSH 포트는 열지 않는다. 설정은 7장.
+
+**태그를 달기 전에** 서버에서 할 일이 있으면 먼저 한다(접속은 6장).
 
 1. 새 환경변수가 있으면 `env/intranet.backend.env`에 넣는다(`nano env/intranet.backend.env`).
-2. 이번 배포에 DB 마이그레이션이 있으면 DB를 어떻게 되돌릴지 정해 둔다. 마이그레이션은 자동으로 되돌아가지 않는다.
+2. 이번 배포에 DB 마이그레이션이 있으면 DB를 어떻게 되돌릴지 정해 둔다. 마이그레이션은 배포 때 자동으로 적용되고, 자동으로 되돌아가지 않는다.
    - **데모**: 매일 복원하는 데모 덤프가 백업이다. 따로 뜨지 않는다. 대신 배포가 끝나면 새 스키마로 데모 덤프를 다시 떠야 한다(옛 덤프는 새 테이블 구조와 맞지 않음).
    - **실제 데이터가 있는 인스턴스**(친구용 등): 배포 전에 백업한다.
 
@@ -44,17 +53,17 @@ git status   # 바뀐 파일이 없어야 한다. 스크립트는 지금 폴더�
    docker compose -f docker-compose.prod.yaml exec -T intranet-db pg_dump -U intranet_user -d intranet -Fc > backup/intranet-$(date +%Y%m%d-%H%M).dump
    ```
 
-3. 배포 스크립트를 실행한다.
+Actions를 쓸 수 없을 때는 서버에 접속해 같은 스크립트를 직접 실행해도 된다(이미지가 GHCR에 있어야 한다).
 
-   ```bash
-   ~/intranet/scripts/deploy.sh v1.0.3
-   ```
+```bash
+~/intranet/scripts/deploy.sh v1.0.6
+```
 
 [scripts/deploy.sh](../scripts/deploy.sh)가 하는 일:
 
 - 그 **태그 시점**의 설정 파일(compose·nginx·`db/init`·데모 초기화 스크립트)을 GitHub에서 받는다. 이미지와 설정 버전이 항상 맞고, 예전 태그를 넣으면 그 버전으로 되돌아간다. 바꾸기 전 파일은 `.bak`으로 남긴다.
 - compose의 이미지 태그를 그 버전으로 바꾸고 `pull` → `up -d`(healthy까지 대기) → `nginx -t` → reload. reload는 컨테이너가 새로 만들어져 주소가 바뀌었을 때 nginx가 다시 찾게 하는 것이다(빼면 502가 날 수 있다).
-- 이미지가 GHCR에 없으면 `pull`에서 멈추고 컨테이너는 그대로다. 데모 초기화(cron)와 같은 잠금을 써서 겹쳐 실행되지 않는다.
+- 이미지가 GHCR에 없으면 `pull`에서 멈추고 컨테이너는 그대로다. 데모 초기화(cron, 매일 04:00)와 같은 잠금을 써서 겹쳐 실행되지 않는다. 겹치면 배포가 실패로 끝나니 끝난 뒤 Re-run 한다.
 - 하지 않는 것: env 수정, DB 되돌리기, 스크립트 자신의 갱신(`deploy.sh`를 바꾸면 6장 "설정 파일 다시 받기"로 직접 받는다).
 
 DB 컨테이너가 준비되면 마이그레이션이 백엔드보다 먼저 자동으로 실행된다. DB 데이터는 볼륨에 있어 `up -d`로 컨테이너를 다시 만들어도 남는다(`down -v`는 데이터까지 지우니 쓰지 않는다).
@@ -71,7 +80,7 @@ docker compose -f docker-compose.prod.yaml logs --tail 100 intranet-backend
 
 ## 5. 문제가 생기면
 
-이미지 태그를 이전 버전으로 돌리고 3번의 명령을 다시 실행한다.
+서버에 접속해 이전 버전으로 `deploy.sh`를 실행한다(예: `~/intranet/scripts/deploy.sh v1.0.5`). 그 태그의 이미지와 설정 파일로 돌아간다.
 DB 마이그레이션은 자동으로 되돌아가지 않는다. DB가 바뀐 배포였다면 데모는 **이전 버전의 데모 덤프**로, 실제 데이터가 있는 인스턴스는 3장 2번에서 뜬 백업으로 복원한다. 복원하는 동안은 백엔드를 멈춘다.
 
 ```bash
@@ -276,9 +285,78 @@ sudo reboot                                                            # 서버 
 ### 하지 않는 것
 
 - `docker compose ... down -v`: DB 볼륨까지 지운다. 첫 DB 초기화 실패 때(5장)만 쓴다.
-- 서버에서 이미지 빌드·`git pull`: 이미지는 PC에서 만들어 GHCR로 올린다.
+- 서버에서 이미지 빌드·`git pull`: 이미지는 GitHub Actions가 만들어 GHCR로 올린다.
 - env 파일 내용을 채팅·문서에 붙이기, git에 올리기.
-- 보안 그룹에 3000·3100·5432 열기: 바깥에는 nginx(80·443)와 SSH(22, 내 IP만)만 연다.
+- 보안 그룹에 3000·3100·5432 열기: 바깥에는 nginx(80·443)와 SSH(22, 내 IP만)만 연다. 자동 배포는 SSM으로 하므로 22번을 넓히지 않는다.
+
+## 7. 자동 배포 설정 (처음 한 번)
+
+`.github/workflows/deploy.yml`이 쓰는 GitHub·AWS 설정이다. 키를 저장하지 않는다: GitHub은 OIDC로 AWS 임시 자격 증명을 받고, 서버에는 들어오는 포트를 열지 않고 SSM으로 명령을 보낸다. 계정 ID·인스턴스 ID 같은 실제 값은 이 문서에 쓰지 않는다(저장소 공개).
+
+### GitHub
+
+1. **Settings → Secrets and variables → Actions → Secrets**에 두 개를 넣는다. Secrets에 두는 이유는 공개 저장소의 Actions 로그에서 값이 가려지게 하려는 것이다.
+
+   | 이름 | 값 |
+   |---|---|
+   | `AWS_DEPLOY_ROLE_ARN` | 아래 배포용 IAM 역할의 ARN |
+   | `EC2_INSTANCE_ID` | 운영 EC2 인스턴스 ID |
+
+2. **GHCR 패키지 쓰기 권한**: `intranet-backend`, `intranet-frontend` 패키지 각각 **Package settings → Manage Actions access → Add repository**에서 이 저장소를 **Write**로 추가한다. PC에서 개인 토큰으로 처음 올린 패키지라, 이게 없으면 Actions(`GITHUB_TOKEN`)가 push하지 못한다. 패키지는 지금처럼 **Public**으로 둔다(서버가 로그인 없이 받음).
+3. **Settings → Actions → General → Workflow permissions**는 기본값인 읽기 전용으로 둔다. 쓰기가 필요한 job만 워크플로에서 권한을 연다(`packages: write`, `id-token: write`).
+
+### AWS (작업 계정, 서울 리전)
+
+1. **OIDC 공급자**: IAM → ID 공급자 → 추가. 공급자 URL `https://token.actions.githubusercontent.com`, 대상 `sts.amazonaws.com`.
+2. **배포용 IAM 역할**(예: `github-deploy`): 신뢰 정책은 이 저장소의 `v*` 태그에서 실행된 워크플로만 맡을 수 있게 한다.
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [{
+       "Effect": "Allow",
+       "Principal": { "Federated": "arn:aws:iam::<계정 ID>:oidc-provider/token.actions.githubusercontent.com" },
+       "Action": "sts:AssumeRoleWithWebIdentity",
+       "Condition": {
+         "StringEquals": { "token.actions.githubusercontent.com:aud": "sts.amazonaws.com" },
+         "StringLike": { "token.actions.githubusercontent.com:sub": "repo:hyunw0517/intranet:ref:refs/tags/v*" }
+       }
+     }]
+   }
+   ```
+
+   권한(인라인 정책)은 이 인스턴스에 셸 명령을 보내고 결과를 읽는 것만 준다. `GetCommandInvocation`은 리소스를 좁힐 수 없어 `*`다(읽기 전용).
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Action": "ssm:SendCommand",
+         "Resource": [
+           "arn:aws:ec2:ap-northeast-2:<계정 ID>:instance/<인스턴스 ID>",
+           "arn:aws:ssm:ap-northeast-2::document/AWS-RunShellScript"
+         ]
+       },
+       { "Effect": "Allow", "Action": "ssm:GetCommandInvocation", "Resource": "*" }
+     ]
+   }
+   ```
+
+3. **EC2 역할**(`intranet-ec2-role`)에 관리형 정책 `AmazonSSMManagedInstanceCore`를 붙인다. 서버의 SSM 에이전트가 이 권한으로 AWS에 등록된다.
+4. **서버가 SSM에 등록됐는지 확인**: Ubuntu AMI에는 SSM 에이전트가 snap으로 들어 있다. 역할을 붙이고 몇 분 뒤 **Systems Manager → Fleet Manager**(또는 **Run Command**의 대상 목록)에 인스턴스가 보이면 된다. 안 보이면 서버에서 확인한다.
+
+   ```bash
+   sudo snap services amazon-ssm-agent          # active여야 한다
+   sudo snap restart amazon-ssm-agent           # 역할을 붙인 뒤 바로 등록되게
+   ```
+
+SSM Run Command와 OIDC는 추가 요금이 없다. 명령은 root로 도는 SSM 에이전트가 `runuser -l ubuntu`로 배포 사용자(`ubuntu`, docker 그룹)로 바꿔 실행하므로 서버의 파일 소유자는 지금과 같다.
+
+### 다른 클라우드로 옮기면
+
+이미지 빌드(GHCR)와 CI는 그대로 쓴다. 바뀌는 것은 `deploy.yml`의 `deploy` job뿐이다: 그 클라우드의 원격 실행 방식(또는 SSH)으로 서버에서 `deploy.sh <태그>`를 실행하게 바꾼다.
 
 ## 버전 기록
 

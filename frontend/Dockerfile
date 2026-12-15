@@ -1,5 +1,5 @@
 # 인트라넷 프론트엔드 이미지 (docs/frontend/fe-21-docker.md, 공통 개념은 docs/backend/docker.md)
-# 빌드: scripts/build-frontend.ps1 <태그> [-Push]
+# 빌드: 태그 push 때 GitHub Actions(.github/workflows/deploy.yml)가 arm64 러너에서 만든다
 # 인스턴스별 값이 없어 이미지 하나를 모든 인스턴스가 같이 쓴다(운영의 /api는 Nginx가 백엔드로 바로 보냄).
 
 # ── 1단계 build: next build → .next/standalone ──

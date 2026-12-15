@@ -17,18 +17,17 @@ GitHub Actions의 arm64 러너가 서버(EC2 t4g, arm64)용 이미지를 만들�
 | [backend/Dockerfile](../../backend/Dockerfile) | 멀티 스테이지 빌드 (build → prod-deps → runtime) |
 | [backend/.dockerignore](../../backend/.dockerignore) | 빌드 컨텍스트에서 `.env`·`node_modules`·`dist` 등을 뺀다 |
 | [.github/workflows/deploy.yml](../../.github/workflows/deploy.yml) | 태그 push 때 arm64 빌드 → 네이티브 모듈 확인 → GHCR push → 서버 배포 |
-| [scripts/build-backend.ps1](../../scripts/build-backend.ps1) | PC 빌드(자동 배포 전 방식). 첫 자동 배포가 성공하면 삭제 |
 
 ## 3. 빌드하기
 
-운영 이미지는 태그 push로 Actions가 만든다. 아래는 PC에서 이미지를 시험할 때다. `intranet` 폴더에서 실행한다.
+운영 이미지는 태그 push로 Actions가 만들어 GHCR에 올린다(PC에서 올리지 않는다). 아래는 PC에서 arm64 이미지를 시험할 때다(Windows·Mac 같음). `intranet` 폴더에서 실행한다.
 
 ```powershell
-.\scripts\build-backend.ps1 v1.0.0          # 로컬에 빌드하고 확인만
-.\scripts\build-backend.ps1 v1.0.0 -Push    # GHCR에 올리기 (docker login ghcr.io가 먼저 필요)
+docker buildx build --platform linux/arm64 -t ghcr.io/hyunw0517/intranet-backend:local --load backend
+docker run --rm --platform linux/arm64 ghcr.io/hyunw0517/intranet-backend:local node -e "require('bcrypt'); require('sharp'); console.log(process.arch, 'OK')"
 ```
 
-- 성공하면 마지막 줄이 `arm64 OK`(로컬) 또는 `올림: ...`(`-Push`)다.
+- 두 번째 줄이 `arm64 OK`를 찍으면 서버(arm64)에서 네이티브 모듈이 로드된다(Actions도 같은 확인을 한다).
 - 코드만 고친 빌드는 `npm ci`·`prisma generate`가 `CACHED`로 건너뛰어 빠르다. `package*.json`을 바꾸면 `npm ci`부터, `prisma/`를 바꾸면 `prisma generate`부터 다시 한다(레이어 캐시, 4장).
 - 태그는 `main`의 git 태그와 같게 붙인다(deploy.md 2장).
 
@@ -70,7 +69,7 @@ docker run --rm ghcr.io/hyunw0517/intranet-backend:local sh -c "whoami; ls -a /a
 
 - [docker-compose.prod.yaml](../../docker-compose.prod.yaml)(운영)에 [docker-compose.local.yaml](../../docker-compose.local.yaml)(로컬에서만 다른 점: 로컬 이미지, nginx `127.0.0.1:8080`·백엔드 `127.0.0.1:3200` 포트, 파일 저장소)을 덧붙인다.
 - DB는 운영처럼 `intranet-db` 컨테이너가 빈 볼륨에서 시작해 마이그레이션이 전부 적용된다. 개발용 `infra-db`와는 볼륨·네트워크가 따로라 개발 데이터에 영향이 없다.
-- 백엔드는 **x86 이미지**로 시험한다(5장 표 마지막 줄: arm64 에뮬레이션에서는 조회가 500). 스크립트의 arm64 `:local`과 섞이지 않게 태그를 따로 붙인다. 프론트는 스크립트로 만든 arm64 `:local`을 그대로 쓴다.
+- 백엔드는 **x86 이미지**로 시험한다(5장 표 마지막 줄: arm64 에뮬레이션에서는 조회가 500). 3장의 arm64 `:local`과 섞이지 않게 태그를 따로 붙인다. 프론트는 [fe-21-docker.md](../frontend/fe-21-docker.md) 3장으로 만든 arm64 `:local`을 그대로 쓴다.
 
 ```powershell
 docker buildx build --platform linux/amd64 -t ghcr.io/hyunw0517/intranet-backend:local-amd64 --load backend

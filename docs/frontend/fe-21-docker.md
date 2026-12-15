@@ -18,16 +18,17 @@
 | [frontend/Dockerfile](../../frontend/Dockerfile) | `build`(`npm ci` → `next build`) → `runtime`(standalone + `.next/static`) |
 | [frontend/.dockerignore](../../frontend/.dockerignore) | `.env`·`node_modules`·`.next` 등을 컨텍스트에서 뺀다 |
 | [.github/workflows/deploy.yml](../../.github/workflows/deploy.yml) | 태그 push 때 arm64 빌드 → `server.js`·정적 파일·`sharp` 확인 → GHCR push → 서버 배포 |
-| [scripts/build-frontend.ps1](../../scripts/build-frontend.ps1) | PC 빌드(자동 배포 전 방식). 첫 자동 배포가 성공하면 삭제 |
 
 ## 3. 빌드하기
 
-운영 이미지는 태그 push로 Actions가 만든다(arm64 러너라 에뮬레이션 없이 빌드). 아래는 PC에서 이미지를 시험할 때다. `intranet` 폴더에서 실행한다.
+운영 이미지는 태그 push로 Actions가 만들어 GHCR에 올린다(arm64 러너라 에뮬레이션 없이 빌드, PC에서 올리지 않는다). 아래는 PC에서 이미지를 시험할 때다(Windows·Mac 같음). `intranet` 폴더에서 실행한다.
 
 ```powershell
-.\scripts\build-frontend.ps1 v1.0.0          # 로컬에 빌드하고 확인만 (성공하면 마지막 줄 arm64 OK)
-.\scripts\build-frontend.ps1 v1.0.0 -Push    # GHCR에 올리기 (docker login ghcr.io가 먼저 필요)
+docker buildx build --platform linux/arm64 -t ghcr.io/hyunw0517/intranet-frontend:local --load frontend
+docker run --rm --platform linux/arm64 ghcr.io/hyunw0517/intranet-frontend:local node -e "const fs = require('fs'); for (const f of ['server.js', '.next/static']) if (!fs.existsSync(f)) throw new Error(f + ' 없음'); require('sharp'); console.log(process.arch, 'OK')"
 ```
+
+- 두 번째 줄이 `arm64 OK`를 찍으면 실행 파일·정적 파일·`sharp`가 이미지에 있다(Actions도 같은 확인을 한다).
 
 - 캐시가 없으면 약 7분(2026-11-24: `npm ci` 298초 + `next build` 140초). 화면 코드만 고치면 `npm ci`를 건너뛰고 `next build`만 다시 한다.
 - 백엔드와 같은 태그로 함께 빌드한다(deploy.md 2장).

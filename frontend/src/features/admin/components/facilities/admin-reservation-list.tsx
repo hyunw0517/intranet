@@ -242,7 +242,8 @@ export function AdminReservationList() {
         pending={cancel.isPending || remove.isPending}
         onConfirm={run}
       />
-      <ReservationFormDialog state={form} onClose={() => setForm(null)} />
+      {/* 수정 창은 직원용 예약 캐시만 갱신하므로, 관리자 목록은 저장 뒤 직접 다시 조회한다 */}
+      <ReservationFormDialog state={form} onClose={() => setForm(null)} onSaved={() => void refetch()} />
     </div>
   );
 }

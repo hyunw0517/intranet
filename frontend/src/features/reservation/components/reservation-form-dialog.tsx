@@ -49,13 +49,22 @@ export type ReservationFormState =
 // 예약 만들기(단건·반복)·수정 창
 // - 시각 선택지는 분류 규칙으로 만들고, 날짜는 오늘부터 예약 가능 마지막 날까지
 // - 최종 규칙·겹침 확인은 서버가 한다 (400·409 메시지를 그대로 보여 준다).
-export function ReservationFormDialog({ state, onClose }: { state: ReservationFormState; onClose: () => void }) {
+// - onSaved: 저장 성공 뒤 부르는 쪽이 자기 목록을 다시 조회할 때 (직원용 시간표·내 예약은 여기서 다시 조회한다)
+export function ReservationFormDialog({
+  state,
+  onClose,
+  onSaved,
+}: {
+  state: ReservationFormState;
+  onClose: () => void;
+  onSaved?: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   return (
     <Dialog open={state !== null} onOpenChange={(next) => !next && !busy && onClose()}>
       <DialogContent className="sm:max-w-lg">
         {/* 열 때마다 새로 마운트해 이전 입력이 남지 않게 한다. */}
-        {state && <ReservationForm state={state} onClose={onClose} onBusyChange={setBusy} />}
+        {state && <ReservationForm state={state} onClose={onClose} onSaved={onSaved} onBusyChange={setBusy} />}
       </DialogContent>
     </Dialog>
   );
@@ -80,10 +89,12 @@ function initialValues(state: NonNullable<ReservationFormState>) {
 function ReservationForm({
   state,
   onClose,
+  onSaved,
   onBusyChange,
 }: {
   state: NonNullable<ReservationFormState>;
   onClose: () => void;
+  onSaved?: () => void;
   onBusyChange: (busy: boolean) => void;
 }) {
   const editing = state.mode === "edit" ? state.reservation : null;
@@ -162,10 +173,12 @@ function ReservationForm({
           input: { startAt: kstIso(date, startMinute), endAt: kstIso(date, endMinute), ...common },
         });
         toast.success("예약을 수정했습니다.");
+        onSaved?.();
         onClose();
       } else if (tab === "once") {
         await once.mutateAsync({ facilityId, startAt: kstIso(date, startMinute), endAt: kstIso(date, endMinute), ...common });
         toast.success("예약했습니다.");
+        onSaved?.();
         onClose();
       } else {
         const input: RecurringReservationInput = {
@@ -178,6 +191,7 @@ function ReservationForm({
           ...common,
         };
         setRecurringResult(await recurring.mutateAsync(input));
+        onSaved?.();
       }
     } catch {
       // 오류는 mutation.error로 폼 위에 표시한다.

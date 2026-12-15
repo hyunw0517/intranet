@@ -13,7 +13,8 @@ export const LOGIN_EMPNO_MAX_LENGTH = 50;
 export const LOGIN_FAILED_MESSAGE = '사번 또는 비밀번호가 올바르지 않습니다.';
 
 //* IP 기준 요청 수 제한 (ThrottlerGuard - 로그인·가입에만 적용)
-// 같은 IP에서 1분에 200회. 넘으면 비밀번호 확인 전에 429
-// 직원들이 NAT 뒤에서 공인 IP 하나를 같이 쓰므로 넉넉하게 둔다. 비밀번호 추측은 계정 잠금이 막는다.
+// 같은 IP에서 라우트마다 1분에 20회. 넘으면 비밀번호 확인 전에 429, 1분 뒤 풀린다
+// 200회는 봇이 가입을 1분 차단마다 반복해 시간당 수천 건 넣을 수 있어 낮췄다.
+// NAT로 IP 하나를 같이 쓰는 직원이 많으면 출근 시간에 걸릴 수 있다. 비밀번호 추측은 계정 잠금이 막는다.
 export const AUTH_THROTTLE_TTL_MS = 60 * 1000;
-export const AUTH_THROTTLE_LIMIT = 200;
+export const AUTH_THROTTLE_LIMIT = 20;

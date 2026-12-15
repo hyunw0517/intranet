@@ -73,6 +73,7 @@ GET /common/addons ── useEnabledAddons (staleTime: Infinity - 배포 설정�
 [시간표]  useFacilityCategories → useFacilities(categoryId) → useSchedule({ categoryId | facilityId, from, to })  (keepPreviousData)
 [예약]    useReservationMutation(createReservation …) → 성공 시 reservationKeys.all 무효화 → 시간표·내 예약·상세 다시 조회
 [관리자]  useAdminFacilityMutation → adminFacilityKeys.all + reservationKeys.all 무효화
+[관리자 예약 수정] 수정 창(ReservationFormDialog)은 직원용 키만 무효화하므로, 관리자 예약 목록이 onSaved로 자기 목록을 다시 조회한다
 ```
 
 - 내 예약의 "지금"은 화면을 열 때 한 번만 정한다 (`useState(() => new Date().toISOString())`). 렌더마다 바뀌면 queryKey가 바뀌어 계속 다시 조회된다.

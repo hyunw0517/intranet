@@ -1,5 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
 import { AuthService } from "../auth.service";
+import { AuthRequest } from "../types/auth-request.type";
 
 @Injectable()
 export class BasicTokenGuard implements CanActivate {
@@ -9,7 +10,7 @@ export class BasicTokenGuard implements CanActivate {
 
     async canActivate(context: ExecutionContext): Promise<boolean> {
         
-        const req = context.switchToHttp().getRequest();
+        const req = context.switchToHttp().getRequest<AuthRequest>();
         // NestJS가 canActivate에 넘겨주는 context에서 요청 객체를 꺼냄
 
         const rawToken = req.headers['authorization'];

@@ -47,7 +47,7 @@ describe('공휴일 API', () => {
         // 캐시가 테스트끼리 섞이지 않도록 테스트마다 새 서비스 상태로 시작한다.
         ( service as unknown as { cache: Map<number, unknown> } ).cache.clear();
         fetchMock = jest.spyOn( globalThis, 'fetch' ).mockImplementation( ( url ) => {
-            const year = Number( new URL( String( url ) ).searchParams.get( 'solYear' ) );
+            const year = Number( new URL( url as string ).searchParams.get( 'solYear' ) );
             return Promise.resolve( new Response( okXml( year ) ) );
         });
     });
@@ -70,7 +70,7 @@ describe('공휴일 API', () => {
         const res = await get( `year=${thisYear}` ).expect( 200 );
 
         expect( res.body ).toEqual( holidays( thisYear ) );
-        expect( String( fetchMock.mock.calls[0][0] ) ).toContain( 'serviceKey=test%2Fkey&' );
+        expect( fetchMock.mock.calls[0][0] as string ).toContain( 'serviceKey=test%2Fkey&' );
     });
 
     it('같은 연도는 캐시에서 주고 외부 API를 다시 호출하지 않는다', async () => {

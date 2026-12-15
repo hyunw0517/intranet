@@ -4,6 +4,7 @@ import { UsersService } from "src/users/users.service";
 import { Reflector } from "@nestjs/core";
 import { IS_PUBLIC_KEY } from "src/common/decorator/is-public.decorator";
 import { TokenUserPayload } from "../types/jwt-payload.type";
+import { AuthRequest } from "../types/auth-request.type";
 
 /**
  * *[토큰 검증]
@@ -23,9 +24,9 @@ export class BearerTokenGuard implements CanActivate {
         private readonly reflector: Reflector,
     ){}
 
-    async canActivate(context: ExecutionContext): Promise<boolean> {
+    canActivate(context: ExecutionContext): boolean | Promise<boolean> {
 
-        const isPublic = this.reflector.getAllAndOverride(
+        const isPublic = this.reflector.getAllAndOverride<boolean | undefined>(
             IS_PUBLIC_KEY,
             [
                 context.getHandler(),
@@ -33,7 +34,7 @@ export class BearerTokenGuard implements CanActivate {
             ]
         )
 
-        const req = context.switchToHttp().getRequest();
+        const req = context.switchToHttp().getRequest<AuthRequest>();
 
         if( isPublic ){
             req.isRoutePublic = true;
@@ -72,7 +73,7 @@ export class BearerTokenGuard implements CanActivate {
     }
 
     //* access token 검증 -> payload로 req.user 채우기 (DB 조회 없음)
-    protected authenticateAccess(req: any, token: string): void {
+    protected authenticateAccess(req: AuthRequest, token: string): void {
         const result = this.authService.verifyToken(token);
 
         if( result.type !== 'access' ){
@@ -100,7 +101,7 @@ export class BearerTokenGuard implements CanActivate {
 
     //* refresh token 검증 -> 사용자 조회 -> tokenVersion·상태 체크 -> req에 저장
     // 토큰을 어디서 꺼낼지는 호출하는 쪽이 정한다.
-    protected async authenticate(req: any, token: string): Promise<void> {
+    protected async authenticate(req: AuthRequest, token: string): Promise<void> {
         const result = this.authService.verifyToken(token);
 
         /**
@@ -144,7 +145,7 @@ export class RefreshTokenGuard extends BearerTokenGuard {
     // 재발급 라우트는 전역 가드를 건너뛰려고 @IsPublic()을 붙여서, 여기서는 항상 검증한다.
     // 세션(sid·jti) 확인은 AuthSessionsService.rotateSession이 한다.
     async canActivate(context: ExecutionContext): Promise<boolean> {
-        const req = context.switchToHttp().getRequest();
+        const req = context.switchToHttp().getRequest<AuthRequest>();
 
         // refresh token은 HttpOnly 쿠키에서 꺼낸다. (cookie-parser 필요)
         const token = req.cookies?.refreshToken;

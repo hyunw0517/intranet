@@ -7,7 +7,7 @@
 `next build`의 `standalone` 출력(실행에 필요한 파일만 모은 폴더)으로 arm64 이미지를 만든다. 인스턴스별 값이 없어 이미지 하나를 모든 인스턴스가 같이 쓴다.
 
 ```text
-로컬 PC ── scripts/build-frontend.ps1 ──▶ ghcr.io/hyunw0517/intranet-frontend:<태그> ──▶ EC2: docker compose pull && up -d
+태그 push ── GitHub Actions(arm64 러너, 빌드 → 파일·sharp 확인 → push) ──▶ ghcr.io/hyunw0517/intranet-frontend:<태그> ──▶ EC2: deploy.sh <태그>
 ```
 
 ## 2. 파일
@@ -17,11 +17,12 @@
 | [frontend/next.config.ts](../../frontend/next.config.ts) | `output: "standalone"` |
 | [frontend/Dockerfile](../../frontend/Dockerfile) | `build`(`npm ci` → `next build`) → `runtime`(standalone + `.next/static`) |
 | [frontend/.dockerignore](../../frontend/.dockerignore) | `.env`·`node_modules`·`.next` 등을 컨텍스트에서 뺀다 |
-| [scripts/build-frontend.ps1](../../scripts/build-frontend.ps1) | arm64 빌드 + `server.js`·정적 파일·`sharp` 확인, `-Push`면 GHCR에 올린다 |
+| [.github/workflows/deploy.yml](../../.github/workflows/deploy.yml) | 태그 push 때 arm64 빌드 → `server.js`·정적 파일·`sharp` 확인 → GHCR push → 서버 배포 |
+| [scripts/build-frontend.ps1](../../scripts/build-frontend.ps1) | PC 빌드(자동 배포 전 방식). 첫 자동 배포가 성공하면 삭제 |
 
 ## 3. 빌드하기
 
-`intranet` 폴더에서 실행한다.
+운영 이미지는 태그 push로 Actions가 만든다(arm64 러너라 에뮬레이션 없이 빌드). 아래는 PC에서 이미지를 시험할 때다. `intranet` 폴더에서 실행한다.
 
 ```powershell
 .\scripts\build-frontend.ps1 v1.0.0          # 로컬에 빌드하고 확인만 (성공하면 마지막 줄 arm64 OK)

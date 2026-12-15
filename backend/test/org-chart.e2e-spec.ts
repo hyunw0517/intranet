@@ -22,6 +22,11 @@ interface DirectoryUser {
     departments: { departmentId: number; departmentName: string; jobTitleName: string | null; isPrimary: boolean }[];
 }
 
+interface DirectoryPage {
+    data: DirectoryUser[];
+    meta: Record<string, unknown>;
+}
+
 describe('조직도·사원 검색', () => {
     let app: INestApplication<App>;
     let prisma: PrismaService;
@@ -122,16 +127,17 @@ describe('조직도·사원 검색', () => {
     it('사원 검색: 부서명(겸직 포함)으로 찾고 이름순 페이지', async () => {
         const res = await get( '/organization/directory?search=인사&take=2&page=1' ).expect( 200 );
 
-        expect( res.body.meta ).toMatchObject( { page: 1, take: 2, total: 4, totalPages: 2, hasNext: true } );
-        expect( ( res.body.data as DirectoryUser[] ).map( ( u ) => u.name ) ).toEqual( [ '가사원', '나과장' ] );
+        const body = res.body as DirectoryPage;
+        expect( body.meta ).toMatchObject( { page: 1, take: 2, total: 4, totalPages: 2, hasNext: true } );
+        expect( body.data.map( ( u ) => u.name ) ).toEqual( [ '가사원', '나과장' ] );
 
         const page2 = await get( '/organization/directory?search=인사&take=2&page=2' ).expect( 200 );
-        expect( ( page2.body.data as DirectoryUser[] ).map( ( u ) => u.name ) ).toEqual( [ '다겸직', '하팀장' ] );
+        expect( ( page2.body as DirectoryPage ).data.map( ( u ) => u.name ) ).toEqual( [ '다겸직', '하팀장' ] );
     });
 
     it('사원 검색: 이름으로 찾는다', async () => {
         const res = await get( `/organization/directory?search=${encodeURIComponent( '과장' )}` ).expect( 200 );
-        expect( ( res.body.data as DirectoryUser[] ).map( ( u ) => u.id ) ).toEqual( [ user.senior ] );
+        expect( ( res.body as DirectoryPage ).data.map( ( u ) => u.id ) ).toEqual( [ user.senior ] );
     });
 
     it('사원 한 명: 목록과 같은 공개 범위, 재직 중이 아니면 404', async () => {

@@ -1,0 +1,90 @@
+# CI: 백엔드·프론트엔드 검사 (docs/deploy.md 1장)
+# - main push, PR, 그리고 배포 워크플로(deploy.yml)가 태그 커밋을 검사할 때 호출한다.
+# - 로컬 Stop hook(harness)과 같은 검사에 단위 테스트·e2e·빌드를 더한다.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # PR은 새 커밋이 오면 이전 실행이 의미 없다. main과 배포 검사는 끝까지 돌린다
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+
+    # e2e 전용 DB. 로컬 infra-db의 intranet_test와 같은 PostgreSQL 18
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: intranet_test_user
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: intranet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U intranet_test_user -d intranet_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm ci
+      # 생성 코드(src/generated)는 git에 없다. typecheck·테스트 전에 만든다
+      - run: npx prisma generate
+      - run: npm run lint:check
+      - run: npm run typecheck
+      - run: npm test
+
+      # e2e는 backend/.env.test만 읽는다(load-test-env.ts). 예시 파일에서 DB 주소만 CI 서비스로 바꾼다
+      - name: e2e 환경 파일
+        run: |
+          cp .env.test.example .env.test
+          sed -i 's#^DATABASE_URL=.*#DATABASE_URL="postgresql://intranet_test_user:ci-only-password@localhost:5432/intranet_test?schema=public"#' .env.test
+      - run: npm run test:e2e
+
+      - run: npm run build
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint:check
+      # PageProps·LayoutProps 같은 라우트 타입은 .next/types에 생성된다(git에 없음). typecheck 전에 만든다
+      - run: npx next typegen
+      - run: npm run typecheck
+      - run: npm run build

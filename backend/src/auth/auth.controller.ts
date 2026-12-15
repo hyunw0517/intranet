@@ -11,6 +11,7 @@ import { IsPublic } from 'src/common/decorator/is-public.decorator';
 import { RefreshTokenGuard } from './guard/bearer-token.guard';
 import { BasicTokenGuard } from './guard/basic-token.guard';
 import type { Response } from 'express';
+import type { AuthRequest, GuardedRequest } from './types/auth-request.type';
 import { clearRefreshTokenCookie, setRefreshTokenCookie } from './const/refresh-cookie-const';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { ApiBadRequestResponse, ApiBasicAuth, ApiForbiddenResponse, ApiNotFoundResponse, ApiOperation, ApiTags, ApiTooManyRequestsResponse, ApiUnauthorizedResponse } from '@nestjs/swagger';
@@ -28,7 +29,7 @@ export class AuthController {
   @ApiOperation({ summary: 'access token 재발급', description: 'refresh 쿠키(Path=/api/auth, 브라우저가 자동 전송)로 새 access token을 발급한다. refresh token도 매번 새 것으로 바뀐다(rotation). 프론트는 401을 받으면 이 API를 한 번 호출하고 원래 요청을 다시 보낸다.' })
   @ApiUnauthorizedResponse({ description: 'refresh 쿠키 없음·만료·폐기, 재사용 감지(보안 로그아웃) → 다시 로그인' })
   async postTokenAccess(
-    @Request() req: any,
+    @Request() req: GuardedRequest<'tokenPayload' | 'user'>,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AccessTokenResponse>{
     // RefreshTokenGuard가 쿠키에서 꺼내 검증한 payload와 사용자
@@ -47,7 +48,7 @@ export class AuthController {
   @ApiOperation({ summary: 'refresh token만 재발급', description: 'token/access와 같은 교체 로직으로 refresh 쿠키만 새로 저장한다. 응답 본문은 true.' })
   @ApiUnauthorizedResponse({ description: 'refresh 쿠키 없음·만료·폐기, 재사용 감지(보안 로그아웃) → 다시 로그인' })
   async postTokenRefresh(
-    @Request() req: any,
+    @Request() req: GuardedRequest<'tokenPayload' | 'user'>,
     @Res({ passthrough: true }) res: Response, // refreshToken 쿠키 저장용도
   ): Promise<boolean>{
     const { refreshToken, refreshTokenMaxAge } = await this.authService.reissueTokens(req.tokenPayload, req.user);
@@ -68,7 +69,7 @@ export class AuthController {
   @ApiForbiddenResponse({ description: '로그인할 수 없는 계정 상태 (비활성화·퇴사 등)' })
   @ApiTooManyRequestsResponse({ description: 'IP 요청 수 제한 초과, 또는 계정 잠금(5회 실패마다 10분 → 30분 → 1시간)' })
   async postLoginEmpNo(
-    @Request() req: any,
+    @Request() req: GuardedRequest<'user'>,
     @Body() body: LoginOptionsDto,
     @Headers('user-agent') userAgent: string | undefined, // 기기 목록 표시용
     @Res({ passthrough: true }) res: Response, // refreshToken 쿠키 저장용도
@@ -86,7 +87,7 @@ export class AuthController {
   @IsPublic()
   @ApiOperation({ summary: '로그아웃 (이 기기)', description: 'refresh 쿠키를 지우고 이 기기의 세션을 폐기한다. access token이 만료된 상태에서도 쓸 수 있게 공개 라우트다. 다른 기기의 로그인은 유지된다. 응답 본문은 true.' })
   async postLogout(
-    @Request() req: any,
+    @Request() req: AuthRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<boolean>{
     // DB 처리가 실패해도 쿠키는 지워지게 먼저 삭제한다

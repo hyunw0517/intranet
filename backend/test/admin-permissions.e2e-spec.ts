@@ -62,7 +62,7 @@ describe('관리자 기능 권한', () => {
             await http().get( '/departments' ).set( auth( token.boardAdmin ) ).expect( 200 );
         });
 
-        it('access token에 관리자 기능(perms)이 들어간다', async () => {
+        it('access token에 관리자 기능(perms)이 들어간다', () => {
             const payload = JSON.parse( Buffer.from( token.userAdmin.split( '.' )[1], 'base64url' ).toString() ) as { perms?: string[] };
             expect( payload.perms ).toEqual( [ AdminPermission.USERS ] );
         });

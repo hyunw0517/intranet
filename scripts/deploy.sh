@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# 운영 서버(EC2)에 한 버전을 배포한다. 이미지는 PC에서 미리 빌드해 GHCR에 올려 둔다(docs/deploy.md 2장).
+# 운영 서버(EC2)에 한 버전을 배포한다. 보통은 태그 push 때 GitHub Actions(deploy.yml)가 SSM으로 이 스크립트를 실행하고,
+# 이미지도 그 워크플로가 미리 빌드해 GHCR에 올려 둔다(docs/deploy.md 2·3장). 손으로 실행해도 된다.
 #   ~/intranet/scripts/deploy.sh v1.0.3
 #
 # 하는 일
 #   1. 그 태그 시점의 설정 파일을 GitHub에서 받는다(compose·nginx·db/init·데모 초기화 스크립트).
 #      main이 아니라 태그 기준이라 이미지와 설정 버전이 항상 맞고, 예전 태그를 넣으면 그 버전으로 되돌아간다.
 #   2. compose의 이미지 태그를 그 버전으로 바꾸고 pull → up -d(healthy까지 대기) → nginx 검사·reload
+#   3. 어느 컨테이너도 쓰지 않는 옛 이미지 삭제(볼륨은 그대로)
 # 하지 않는 일: env 수정(새 환경변수는 먼저 넣는다), DB 되돌리기(마이그레이션은 자동으로 되돌아가지 않는다),
 #   이 스크립트 자신의 갱신(바꾸려면 직접 받는다: docs/deploy.md 6장)
 
@@ -70,4 +72,13 @@ grep -n "image: ghcr" "$DIR/docker-compose.prod.yaml"
 "${COMPOSE[@]}" exec -T nginx nginx -s reload
 
 "${COMPOSE[@]}" ps
+
+# 4) 어느 컨테이너도 쓰지 않는 옛 이미지를 지운다(디스크 30GB). 볼륨(DB 데이터)은 건드리지 않는다.
+#    옛 버전으로 되돌릴 때는 GHCR에서 다시 받는다. 정리에 실패해도 배포는 성공이다
+if docker image prune -af > /dev/null; then
+    log "쓰지 않는 이미지 정리"
+else
+    log "이미지 정리 실패(배포는 성공)"
+fi
+
 log "배포 완료: $TAG"

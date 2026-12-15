@@ -45,14 +45,15 @@ EC2
 
 서비스: `intranet-db`, `intranet-migrate`, `intranet-backend`, `intranet-frontend`, `nginx` (SNS는 배포하지 않음)
 
-### 이미지 빌드·배포 방식 (2026-11-24 결정, 11/25 빌드를 GitHub Actions로)
+### 이미지 빌드·배포 방식 (2026-11-24 결정, 11/25 빌드를 GitHub Actions로, 12/15 서버 반영까지 자동)
 
 - 운영 서버에서 `git pull` 후 빌드하지 않는다(서버 메모리를 빌드가 차지하고, 서버에 소스·빌드 도구가 필요함). `linux/arm64` 이미지를 빌드해 레지스트리 **GHCR(GitHub Container Registry, 공개 이미지)**에 push하고, EC2는 `docker compose pull && docker compose up -d`만 한다. 서버에는 compose 파일·env 파일·Nginx 설정·DB 초기화 스크립트(`db/init/`)만 둔다.
-- **빌드는 GitHub Actions가 한다**(2026-11-25 사용자 결정, 11/24에는 로컬 PC에서 `docker buildx`). `main`에 `v*` 태그를 push하면 워크플로(`.github/workflows/`, 예정)가 ARM 러너에서 빌드 → 이미지 확인(`bcrypt`·`sharp` 로드 등, 지금 `scripts/build-*.ps1`의 확인과 같음) → GHCR push를 한다. 이미지 태그는 git 태그 이름을 그대로 쓰고, GHCR 로그인은 워크플로의 `GITHUB_TOKEN`으로 한다.
+- **빌드는 GitHub Actions가 한다**(2026-11-25 사용자 결정, 11/24에는 로컬 PC에서 `docker buildx`, 12/15 구현). `main`에 `v*` 태그를 push하면 워크플로([.github/workflows/deploy.yml](../../.github/workflows/deploy.yml))가 ARM 러너에서 빌드 → 이미지 확인(`bcrypt`·`sharp` 로드 등, 지금 `scripts/build-*.ps1`의 확인과 같음) → GHCR push를 한다. 이미지 태그는 git 태그 이름을 그대로 쓰고, GHCR 로그인은 워크플로의 `GITHUB_TOKEN`으로 한다.
   - 이유: ARM 러너는 에뮬레이션(QEMU)이 없어 느린 arm64 빌드와 크로스 빌드 문제를 피하고, 빌드 결과가 PC 상태(커밋하지 않은 파일, 로그인 토큰)와 무관해진다. 확인을 통과한 이미지만 올라간다(지금 스크립트는 `-Push`이면 확인을 건너뜀).
-  - **서버 반영은 사람이 한다**: Actions 성공을 확인한 뒤 EC2에서 이미지 태그를 바꾸고 `pull && up -d`. Actions가 SSH로 EC2에 접속해 자동 배포하는 방식은 하지 않는다(SSH 키를 GitHub Secrets에 맡기고 22번 포트를 고정 IP가 없는 러너 쪽에도 열어야 함, 사용자 결정).
-  - 순서: 첫 배포(1주차)는 지금 로컬 스크립트로 단계를 직접 해 보고, 워크플로는 2주차에 만든다(Claude 제안). `scripts/build-*.ps1`은 로컬에서 이미지를 시험할 때 쓰도록 남긴다.
-  - 확인할 것: Actions가 처음 만든 GHCR 패키지는 비공개일 수 있어 공개로 바꿔야 서버가 로그인 없이 pull한다. ARM 러너가 공개 저장소에서 무료인지 적용 전에 확인한다.
+  - ~~서버 반영은 사람이 한다~~ → **12/15 서버 반영도 자동**(사용자 결정): 두 이미지가 모두 올라가면 같은 워크플로가 **AWS SSM Run Command**로 EC2에서 `deploy.sh <태그>`를 배포 사용자(`ubuntu`)로 실행하고, 실행 결과로 성공·실패를 정한다. AWS 자격 증명은 GitHub OIDC로 받은 임시 값이고(키 저장 없음), 역할은 이 저장소의 `v*` 태그만 맡을 수 있으며 권한은 이 인스턴스에 명령 보내기·결과 읽기뿐이다. SSH는 쓰지 않아 22번은 지금처럼 내 IP만 연다. 배포할 커밋은 `main`에 있어야 하고, 같은 커밋으로 CI([ci.yml](../../.github/workflows/ci.yml))를 다시 통과해야 빌드한다. 같은 태그의 이미지는 덮어쓰지 않는다(이미지 라벨의 커밋이 같을 때만 재실행으로 보고 건너뜀). 설정 방법은 [docs/deploy.md](../deploy.md) 7장. 아래는 처음 결정과 그 이유: Actions가 SSH로 EC2에 접속해 자동 배포하는 방식은 하지 않는다(SSH 키를 GitHub Secrets에 맡기고 22번 포트를 고정 IP가 없는 러너 쪽에도 열어야 함, 사용자 결정).
+  - 순서: 첫 배포(1주차)는 지금 로컬 스크립트로 단계를 직접 해 보고, 워크플로는 2주차에 만든다(Claude 제안). ~~`scripts/build-*.ps1`은 로컬에서 이미지를 시험할 때 쓰도록 남긴다~~ → 첫 자동 배포가 성공하면 삭제한다(12/15 사용자 결정).
+  - 확인할 것: Actions가 처음 만든 GHCR 패키지는 비공개일 수 있어 공개로 바꿔야 서버가 로그인 없이 pull한다. 표준 러너(ARM 포함)는 공개 저장소에서 무료다(12/15 GitHub 문서 확인, 비공개면 월 포함 사용량을 넘기면 과금 또는 차단). 기존 패키지는 PC에서 올려 저장소의 Actions 쓰기 권한을 따로 줘야 한다.
+  - 다른 클라우드로 옮기면 `deploy` job만 그 클라우드의 원격 실행 방식으로 바꾼다(빌드·CI는 그대로).
 - GHCR을 고른 이유: 공개 이미지는 저장·전송이 무료이고 서버에서 로그인 없이 pull한다(ECR은 GB당 과금, 크레딧 만료 후에도 계속). 저장소가 이미 공개라 새로 드러나는 코드는 없다. 대신 **이미지에 비밀값을 넣지 않는다**(`.dockerignore`에 `.env`·`uploads`, 빌드 인자로 비밀값 금지).
 - 빌드 방법·Dockerfile 구조·막혔을 때 볼 표는 [docs/backend/docker.md](../backend/docker.md). 매 배포 때 따라 하는 순서는 [docs/deploy.md](../deploy.md).
 - 버전은 `main`의 태그(`v1.0.0` 등)로 표시하고 이미지 태그도 같게 붙인다. 되돌리기는 compose의 이미지 태그를 이전 버전으로 바꿔 다시 `up`. `release/` 브랜치는 두지 않는다(혼자 개발).

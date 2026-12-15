@@ -15,6 +15,16 @@ import { createTestApp } from './utils/app';
 import { createTestUser, loginAs } from './utils/auth';
 import { resetDatabase } from './utils/reset-database';
 
+interface Profile {
+    profileImageUrl: string | null;
+    password?: unknown;
+}
+
+interface ChatRoom {
+    id: number;
+    otherUser: { profileImageUrl: string | null };
+}
+
 describe('프로필 사진', () => {
     let app: INestApplication<App>;
     let prisma: PrismaService;
@@ -58,18 +68,18 @@ describe('프로필 사진', () => {
 
     it('사진이 없으면 profileImageUrl은 null', async () => {
         const res = await http().get( '/users/me' ).set( auth( token.member ) ).expect( 200 );
-        expect( res.body.profileImageUrl ).toBeNull();
+        expect( ( res.body as Profile ).profileImageUrl ).toBeNull();
     });
 
     it('업로드한 이미지를 연결하면 내 정보에 썸네일 주소가 나오고, 로그인 없이 열린다', async () => {
         const file = await uploadImage( token.member );
 
         const res = await setProfile( token.member, file.id ).expect( 200 );
-        expect( res.body.profileImageUrl ).toBe( file.thumbnailUrl );
-        expect( res.body.password ).toBeUndefined();
+        expect( ( res.body as Profile ).profileImageUrl ).toBe( file.thumbnailUrl );
+        expect( ( res.body as Profile ).password ).toBeUndefined();
 
         const me = await http().get( '/users/me' ).set( auth( token.member ) ).expect( 200 );
-        expect( me.body.profileImageUrl ).toBe( file.thumbnailUrl );
+        expect( ( me.body as Profile ).profileImageUrl ).toBe( file.thumbnailUrl );
 
         // /api 접두사는 Next.js rewrite·Nginx가 떼므로 테스트에서는 뗀다
         await http().get( file.thumbnailUrl.replace( /^\/api/, '' ) ).expect( 200 ).expect( 'Content-Type', /image\/webp/ );
@@ -91,7 +101,7 @@ describe('프로필 사진', () => {
         await setProfile( token.member, othersFile.id ).expect( 400 );
 
         const attachment = await http().post( '/common/files/attachments' ).set( auth( token.member ) ).attach( 'file', png, 'a.png' ).expect( 201 );
-        await setProfile( token.member, attachment.body.id ).expect( 400 );
+        await setProfile( token.member, ( attachment.body as { id: number } ).id ).expect( 400 );
 
         // 다른 회원이 프로필로 쓰고 있는 이미지
         await setProfile( token.other, othersFile.id ).expect( 200 );
@@ -104,7 +114,7 @@ describe('프로필 사진', () => {
     });
 
     it('채팅 상대 검색·1:1 방 응답에 상대 사진 주소가 나온다', async () => {
-        const otherUrl = ( await http().get( '/users/me' ).set( auth( token.other ) ).expect( 200 ) ).body.profileImageUrl as string;
+        const otherUrl = ( ( await http().get( '/users/me' ).set( auth( token.other ) ).expect( 200 ) ).body as Profile ).profileImageUrl;
         expect( otherUrl ).toMatch( /^\/api\/common\/files\/thumbnails\// );
 
         const search = await http().get( '/chats/users' ).set( auth( token.member ) ).expect( 200 );
@@ -113,18 +123,18 @@ describe('프로필 사진', () => {
 
         const opened = await http().post( '/chats/direct' ).set( auth( token.member ) ).send( { userId: otherId } );
         expect( [ 200, 201 ] ).toContain( opened.status );
-        const roomId = opened.body.id as number;
+        const roomId = ( opened.body as ChatRoom ).id;
 
         const room = await http().get( `/chats/${roomId}` ).set( auth( token.member ) ).expect( 200 );
-        expect( room.body.otherUser.profileImageUrl ).toBe( otherUrl );
+        expect( ( room.body as ChatRoom ).otherUser.profileImageUrl ).toBe( otherUrl );
 
         const list = await http().get( '/chats' ).set( auth( token.member ) ).expect( 200 );
-        expect( list.body.find( ( r: { id: number } ) => r.id === roomId ).otherUser.profileImageUrl ).toBe( otherUrl );
+        expect( ( list.body as ChatRoom[] ).find( ( r ) => r.id === roomId )?.otherUser.profileImageUrl ).toBe( otherUrl );
     });
 
     it('삭제하면 null이 되고, 사진이 없어도 삭제는 성공한다', async () => {
         const res = await http().delete( '/users/me/profile-image' ).set( auth( token.member ) ).expect( 200 );
-        expect( res.body.profileImageUrl ).toBeNull();
+        expect( ( res.body as Profile ).profileImageUrl ).toBeNull();
 
         await http().delete( '/users/me/profile-image' ).set( auth( token.member ) ).expect( 200 );
         expect( await prisma.files.count({ where: { targetType: FileTargetType.USER_PROFILE, targetId: memberId, deleted: false } }) ).toBe( 0 );

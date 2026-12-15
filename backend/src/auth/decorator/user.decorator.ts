@@ -1,8 +1,9 @@
 import { createParamDecorator, ExecutionContext, InternalServerErrorException } from "@nestjs/common";
 import { Users } from "src/generated/prisma/client";
+import { AuthRequest } from "../types/auth-request.type";
 
 export const User = createParamDecorator((data: keyof Users | undefined, context: ExecutionContext) => {
-    const req = context.switchToHttp().getRequest();
+    const req = context.switchToHttp().getRequest<AuthRequest>();
 
     const user = req.user as Users;
 

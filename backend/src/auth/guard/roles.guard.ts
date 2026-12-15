@@ -18,7 +18,7 @@ export class RolesGuard implements CanActivate {
         private readonly reflector: Reflector, 
     ){}
 
-    async canActivate(context: ExecutionContext): Promise<boolean> {
+    canActivate(context: ExecutionContext): boolean {
         /**
          * Roles annotation에 대한 metadata를 가져와야 한다. 
          * 
@@ -37,7 +37,7 @@ export class RolesGuard implements CanActivate {
             return true; 
         }
 
-        const { user } = context.switchToHttp().getRequest() as { user?: TokenUserPayload };
+        const { user } = context.switchToHttp().getRequest<{ user?: TokenUserPayload }>();
 
         if(!user){
             throw new UnauthorizedException(
@@ -46,7 +46,7 @@ export class RolesGuard implements CanActivate {
         }
 
         // 요구 권한 이상이면 통과 (예: @Roles(USER)는 USER, ADMIN 허용)
-        if( ROLE_LEVEL[user.role as UserRole] < ROLE_LEVEL[requiredRole] ){
+        if( ROLE_LEVEL[user.role] < ROLE_LEVEL[requiredRole] ){
             throw new ForbiddenException(
                 `작업을 수행할 권한이 없습니다. ${requiredRole} 권한이 필요합니다.`
             );

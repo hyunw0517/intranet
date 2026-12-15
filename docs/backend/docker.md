@@ -4,10 +4,10 @@
 
 ## 1. 한 줄 요약
 
-로컬 PC(x86)에서 서버(EC2 t4g, arm64)용 이미지를 만들어 GHCR에 올리고, 서버는 받아서 실행만 한다. 이미지 하나를 백엔드와 마이그레이션 컨테이너가 함께 쓴다.
+GitHub Actions의 arm64 러너가 서버(EC2 t4g, arm64)용 이미지를 만들어 GHCR에 올리고, 서버는 받아서 실행만 한다(태그 push → [deploy.yml](../../.github/workflows/deploy.yml), 절차는 [docs/deploy.md](../deploy.md) 2장). 이미지 하나를 백엔드와 마이그레이션 컨테이너가 함께 쓴다.
 
 ```text
-로컬 PC ── scripts/build-backend.ps1 ──▶ ghcr.io/hyunw0517/intranet-backend:<태그> ──▶ EC2: docker compose pull && up -d
+태그 push ── GitHub Actions(arm64 러너, 빌드 → 모듈 확인 → push) ──▶ ghcr.io/hyunw0517/intranet-backend:<태그> ──▶ EC2: deploy.sh <태그>
 ```
 
 ## 2. 파일
@@ -16,11 +16,12 @@
 |---|---|
 | [backend/Dockerfile](../../backend/Dockerfile) | 멀티 스테이지 빌드 (build → prod-deps → runtime) |
 | [backend/.dockerignore](../../backend/.dockerignore) | 빌드 컨텍스트에서 `.env`·`node_modules`·`dist` 등을 뺀다 |
-| [scripts/build-backend.ps1](../../scripts/build-backend.ps1) | arm64 빌드 + 네이티브 모듈 확인, `-Push`면 GHCR에 올린다 |
+| [.github/workflows/deploy.yml](../../.github/workflows/deploy.yml) | 태그 push 때 arm64 빌드 → 네이티브 모듈 확인 → GHCR push → 서버 배포 |
+| [scripts/build-backend.ps1](../../scripts/build-backend.ps1) | PC 빌드(자동 배포 전 방식). 첫 자동 배포가 성공하면 삭제 |
 
 ## 3. 빌드하기
 
-`intranet` 폴더에서 실행한다.
+운영 이미지는 태그 push로 Actions가 만든다. 아래는 PC에서 이미지를 시험할 때다. `intranet` 폴더에서 실행한다.
 
 ```powershell
 .\scripts\build-backend.ps1 v1.0.0          # 로컬에 빌드하고 확인만

@@ -5,7 +5,7 @@ import { Transform } from "class-transformer";
 // 그 외 값은 그대로 두어 @IsDate()에서 거름. 
 const ISO_WITH_TIMEZONE = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
-export const StringToDate = () => Transform( ({ value }) => {
+export const StringToDate = () => Transform( ({ value }: { value: unknown }) => {
     if ( typeof value !== 'string' ) {
         return value;
     }

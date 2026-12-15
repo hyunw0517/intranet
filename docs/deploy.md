@@ -321,10 +321,16 @@ sudo reboot                                                            # 서버 
        "Action": "sts:AssumeRoleWithWebIdentity",
        "Condition": {
          "StringEquals": { "token.actions.githubusercontent.com:aud": "sts.amazonaws.com" },
-         "StringLike": { "token.actions.githubusercontent.com:sub": "repo:hyunw0517/intranet:ref:refs/tags/v*" }
+         "StringLike": { "token.actions.githubusercontent.com:sub": "<sub 접두어>:ref:refs/tags/v*" }
        }
      }]
    }
+   ```
+
+   `<sub 접두어>`는 저장소마다 다르다. 이 저장소는 OIDC 토큰의 `sub`에 바뀌지 않는 ID(immutable subject)를 써서 `repo:<소유자>@<소유자 ID>/<저장소>@<저장소 ID>` 형식이다(저장소 이름이 바뀌거나 같은 이름으로 다시 만들어져도 이 역할을 맡지 못한다). 값은 아래 명령의 `sub_claim_prefix`로 확인한다. 이 값이 신뢰 정책과 다르면 배포 job이 `Not authorized to perform sts:AssumeRoleWithWebIdentity`로 실패한다.
+
+   ```bash
+   gh api repos/<소유자>/<저장소>/actions/oidc/customization/sub
    ```
 
    권한(인라인 정책)은 이 인스턴스에 셸 명령을 보내고, 결과를 읽고, 기다리다 끝났을 때 취소하는 것만 준다. `GetCommandInvocation`·`CancelCommand`는 리소스를 좁힐 수 없어 `*`다.
@@ -376,6 +382,7 @@ SSM Run Command와 OIDC는 추가 요금이 없다. 명령은 root로 도는 SSM
 | v1.0.1 (설정만) | **2026-12-11 운영 설정.** compose(로그 크기 제한, 메모리 제한, `nginx/auth` 볼륨)·nginx(`/api/docs` Basic 인증) 다시 받기 → 서버에 `nginx/auth/docs.htpasswd` 만들기 → `up -d`(로그·메모리 설정이 바뀌어 모든 컨테이너를 다시 만든다) → nginx reload (6장 "API 문서 계정") |
 | v1.0.2 | 감사 로그의 IP·접속 환경·변경 내용은 슈퍼관리자만(ADMIN 응답에서 뺌), 로그인 실패 요약에서 입력 사번 제외. 마이그레이션·env 변경 없음. 백엔드·프론트 둘 다 새 이미지. 데모는 반영 후 seed 변경(대표이사 전체 기능)을 SQL로 넣고 기준 덤프를 다시 뜬다 (2026-12-11). 같은 날 `scripts/deploy.sh`를 추가해 `deploy.sh v1.0.2`로 같은 버전 재배포를 시험했다. **다음 버전부터 서버 반영은 `deploy.sh <태그>`** |
 | v1.0.3 | 로그인 화면 배경(도시 사진 + 마우스 parallax)과 테마 버튼, 테마 기본값을 시스템 설정으로, 조직도·과제 관리 탭 줄 세로 스크롤바 제거(PR #29·#30). 프론트만 바뀜, 마이그레이션·env 변경 없음. `deploy.sh v1.0.3`으로 반영한 첫 버전 (2026-12-11) |
+| v1.0.6 | **첫 자동 배포(GitHub Actions).** 관리자 예약 목록이 시간 변경 저장 후 다시 조회되게, nginx `server_tokens off`, `deploy.sh`에 옛 이미지 정리. 마이그레이션·env 변경 없음. 태그 push → CI → arm64 이미지 → SSM으로 `deploy.sh v1.0.6` (2026-12-15) |
 
 ---
 

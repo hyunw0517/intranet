@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 운영 서버(EC2)에 한 버전을 배포한다. 이미지는 PC에서 미리 빌드해 GHCR에 올려 둔다(docs/deploy.md 2장).
+# 운영 서버(EC2)에 한 버전을 배포한다. 보통은 태그 push 때 GitHub Actions(deploy.yml)가 SSM으로 이 스크립트를 실행하고,
+# 이미지도 그 워크플로가 미리 빌드해 GHCR에 올려 둔다(docs/deploy.md 2·3장). 손으로 실행해도 된다.
 #   ~/intranet/scripts/deploy.sh v1.0.3
 #
 # 하는 일

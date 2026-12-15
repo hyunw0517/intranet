@@ -10,13 +10,13 @@ PR → CI(.github/workflows/ci.yml) → main merge → 태그 push
 ## 1. 검증하고 main에 합치기
 
 - PR을 만들거나 `main`에 push하면 CI가 자동으로 돈다: 백엔드 lint·typecheck·단위 테스트·e2e(PostgreSQL 18 서비스 컨테이너)·build, 프론트 lint·typecheck·build.
-- CI가 통과하면 작업 브랜치를 `main`에 merge한다. PC에서 미리 돌려 보려면 같은 명령을 쓴다.
+- CI가 통과하면 작업 브랜치를 `main`에 merge한다. PC에서 미리 돌려 보려면 CI와 같은 명령을 쓴다.
 
 ```powershell
 # backend
-npm run typecheck; npm test; npm run test:e2e
+npm run lint:check; npm run typecheck; npm test; npm run test:e2e; npm run build
 # frontend
-npm run typecheck; npm run lint:check
+npm run lint:check; npx next typegen; npm run typecheck; npm run build
 ```
 
 - 새 환경변수가 생겼으면 메모해 둔다. **태그를 달기 전에** 서버에 먼저 넣어야 한다(3장).
@@ -30,9 +30,10 @@ git push origin v1.0.6
 ```
 
 - 태그 push가 곧 배포 지시다. GitHub의 **Actions → Deploy**에서 진행을 본다(10~20분).
+- 배포는 한 번에 하나씩 돈다. 진행 중일 때 태그를 하나 더 push하면 기다렸다가 이어서 돌지만, **기다리는 자리는 하나뿐**이라 그사이 또 push하면 먼저 기다리던 태그는 취소된다(Actions에 cancelled로 남음, 그 실행을 Re-run 하면 된다).
 - 태그는 `vX.Y.Z` 형식이고 **`main`에 들어간 커밋**에만 단다. 아니면 첫 단계에서 멈춘다.
 - **같은 태그는 다시 쓰지 않는다.** GHCR에 그 태그 이미지가 이미 있으면 덮어쓰지 않고 멈춘다(Actions 이전에 PC에서 올린 `v1.0.0`~`v1.0.5`도 마찬가지). 고친 내용은 새 버전 태그로 올린다.
-- **설정 파일만 바뀌어도(compose·nginx·스크립트) 새 태그를 단다.** `deploy.sh`는 `main`이 아니라 태그 시점의 파일을 받는다. 이미지는 코드가 같아도 새 태그로 다시 만든다(빌드 캐시로 금방 끝난다).
+- **설정 파일만 바뀌어도(compose·nginx·스크립트) 새 태그를 단다.** `deploy.sh`는 `main`이 아니라 태그 시점의 파일을 받는다. 이미지는 코드가 같아도 새 태그로 다시 만든다. 빌드 캐시는 GHCR 패키지의 `buildcache` 태그에 있어 바뀌지 않은 단계는 건너뛴다(이 태그는 지우지 않는다).
 - 백엔드·프론트 이미지는 항상 둘 다 그 태그로 만든다. 서버의 `deploy.sh`가 두 이미지를 같은 태그로 받기 때문이다.
 
 **중간에 실패하면** 실패한 실행 화면에서 **Re-run failed jobs**를 누른다. 이미 이 커밋으로 올라간 이미지는 건너뛰고(이미지 라벨 `org.opencontainers.image.revision`으로 확인), 남은 단계만 다시 한다. 코드를 고쳐야 하는 실패라면 고친 뒤 새 태그를 단다.
@@ -160,7 +161,7 @@ npx prisma studio --port 5556
 
 ### 설정 파일 다시 받기
 
-서버의 파일은 두 종류다. **저장소에 있는 파일**은 GitHub에서 `curl`로 받고, **저장소에 없는 파일**(비밀값·인증서·데이터)은 서버에서 만든다. 받은 뒤 이미지 태그를 다시 맞춘다(3장 3번).
+서버의 파일은 두 종류다. **저장소에 있는 파일**은 GitHub에서 `curl`로 받고, **저장소에 없는 파일**(비밀값·인증서·데이터)은 서버에서 만든다. `main`에서 직접 받은 compose에는 예전 이미지 태그가 적혀 있을 수 있으니, 받은 뒤 이미지 태그를 지금 버전으로 맞춘다(`deploy.sh <지금 태그>`를 다시 실행하면 태그 기준으로 맞춰진다).
 
 | 저장소에서 받는 파일 | 바뀌면 |
 |---|---|
@@ -325,7 +326,7 @@ sudo reboot                                                            # 서버 
    }
    ```
 
-   권한(인라인 정책)은 이 인스턴스에 셸 명령을 보내고 결과를 읽는 것만 준다. `GetCommandInvocation`은 리소스를 좁힐 수 없어 `*`다(읽기 전용).
+   권한(인라인 정책)은 이 인스턴스에 셸 명령을 보내고, 결과를 읽고, 기다리다 끝났을 때 취소하는 것만 준다. `GetCommandInvocation`·`CancelCommand`는 리소스를 좁힐 수 없어 `*`다.
 
    ```json
    {
@@ -339,7 +340,7 @@ sudo reboot                                                            # 서버 
            "arn:aws:ssm:ap-northeast-2::document/AWS-RunShellScript"
          ]
        },
-       { "Effect": "Allow", "Action": "ssm:GetCommandInvocation", "Resource": "*" }
+       { "Effect": "Allow", "Action": [ "ssm:GetCommandInvocation", "ssm:CancelCommand" ], "Resource": "*" }
      ]
    }
    ```
@@ -352,7 +353,13 @@ sudo reboot                                                            # 서버 
    sudo snap restart amazon-ssm-agent           # 역할을 붙인 뒤 바로 등록되게
    ```
 
-SSM Run Command와 OIDC는 추가 요금이 없다. 명령은 root로 도는 SSM 에이전트가 `runuser -l ubuntu`로 배포 사용자(`ubuntu`, docker 그룹)로 바꿔 실행하므로 서버의 파일 소유자는 지금과 같다.
+SSM Run Command와 OIDC는 추가 요금이 없다. 명령은 root로 도는 SSM 에이전트가 `runuser -l ubuntu`로 배포 사용자(`ubuntu`, docker 그룹)로 바꿔 실행하므로 서버의 파일 소유자는 지금과 같다. 서버 에이전트가 60초 안에 명령을 받지 못하면 명령을 버리고, 워크플로가 기다리다 끝나면 명령을 취소한다(나중에 늦게 실행되지 않게).
+
+**알고 있는 한계(다음 단계)**
+
+- 이 정책은 `AWS-RunShellScript`라서 역할을 맡은 쪽이 서버에서 root로 아무 명령이나 실행할 수 있다. "`ubuntu`로 `deploy.sh`만"이라는 제한은 워크플로 코드에만 있다. 태그 하나만 받는 전용 SSM 문서(허용 패턴으로 `vX.Y.Z`만)를 만들면 AWS 쪽에서도 좁힐 수 있다.
+- "`main`에 있는 커밋만 배포"는 워크플로 안의 검사다. 신뢰 정책은 `v*` 태그만 본다. 저장소에 쓸 수 있는 사람이 늘면 태그 보호 규칙(ruleset)을 둔다.
+- 서버 출력(`deploy.sh`)은 시크릿 마스킹 대상이 아니라 공개 저장소의 Actions 로그에 그대로 남는다. `deploy.sh`에 출력을 더할 때 비밀값이 나가지 않게 한다.
 
 ### 다른 클라우드로 옮기면
 

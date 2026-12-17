@@ -1,8 +1,8 @@
-# 기업 인트라넷 (Intranet)
+# 기관 인트라넷 (Intranet)
 
 [![CI](https://github.com/hyunw0517/intranet/actions/workflows/ci.yml/badge.svg)](https://github.com/hyunw0517/intranet/actions/workflows/ci.yml)
 
-> 게시판·시설 예약·전자결재·휴가·채팅·과제 관리를 갖춘 기업 인트라넷 웹 시스템
+> 게시판·시설 예약·전자결재·휴가·채팅·과제 관리를 갖춘 기관 인트라넷 웹 시스템
 > NestJS + Next.js + PostgreSQL + Prisma, AWS EC2에 Docker Compose로 배포
 
 ## 데모

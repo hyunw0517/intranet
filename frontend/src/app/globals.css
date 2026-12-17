@@ -154,6 +154,13 @@ html:has([data-shell="admin"]) [data-slot="sidebar"] {
   html {
     @apply font-sans;
   }
+  /* 배경 사진 위 인증 화면에서는 페이지 스크롤바가 눈에 띄어 숨긴다(스크롤은 그대로 된다). */
+  html:has([data-hide-page-scrollbar]) {
+    scrollbar-width: none;
+  }
+  html:has([data-hide-page-scrollbar])::-webkit-scrollbar {
+    display: none;
+  }
 }
 /*
  * 게시글 본문 (에디터 입력 영역 .ProseMirror 와 상세 화면이 같은 모양을 쓴다)

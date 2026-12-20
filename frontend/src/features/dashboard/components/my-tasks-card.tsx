@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMyTasks } from "@/features/project/hooks/use-projects";
 import { cn } from "@/lib/utils";
 import { TASK_STATUS_LABEL, type MyTask } from "@/types/project";
@@ -42,41 +42,44 @@ export function MyTasksCard() {
 
   return (
     <DashboardCard title="내 할 일" count={data?.length} href="/projects/my-tasks" className="h-full">
-      <Tabs value={filter} onValueChange={(value) => setFilter(value as TaskFilter)} className="mb-2">
+      <Tabs value={filter} onValueChange={(value) => setFilter(value as TaskFilter)} className="flex-1">
         <TabsList>
           <TabsTrigger value="all">전체 {byFilter.all.length}</TabsTrigger>
           <TabsTrigger value="overdue">기한 초과 {byFilter.overdue.length}</TabsTrigger>
           <TabsTrigger value="progress">진행 {byFilter.progress.length}</TabsTrigger>
         </TabsList>
+        {/* 세 탭이 같은 목록 모양이라 고른 탭의 내용 하나만 그린다 */}
+        <TabsContent value={filter} className="flex flex-col">
+          <CardState isLoading={isLoading} error={error} onRetry={() => void refetch()} skeleton={<ListSkeleton rows={5} />}>
+            {shown.length === 0 ? (
+              <CardEmpty message={EMPTY_MESSAGE[filter]} />
+            ) : (
+              <ul className="divide-y">
+                {shown.slice(0, MAX_TASKS).map((task) => (
+                  <li key={task.id}>
+                    <Link
+                      href={`/projects/${task.project.id}?task=${task.id}`}
+                      className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-muted/50"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{task.title}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{task.project.name}</span>
+                      </span>
+                      <Badge
+                        variant="secondary"
+                        className={cn(task.status === "IN_PROGRESS" && "bg-primary/10 text-primary")}
+                      >
+                        {TASK_STATUS_LABEL[task.status]}
+                      </Badge>
+                      <DueLabel dueDate={task.dueDate} today={today} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardState>
+        </TabsContent>
       </Tabs>
-      <CardState isLoading={isLoading} error={error} onRetry={() => void refetch()} skeleton={<ListSkeleton rows={5} />}>
-        {shown.length === 0 ? (
-          <CardEmpty message={EMPTY_MESSAGE[filter]} />
-        ) : (
-          <ul className="divide-y">
-            {shown.slice(0, MAX_TASKS).map((task) => (
-              <li key={task.id}>
-                <Link
-                  href={`/projects/${task.project.id}?task=${task.id}`}
-                  className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-muted/50"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{task.title}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{task.project.name}</span>
-                  </span>
-                  <Badge
-                    variant="secondary"
-                    className={cn(task.status === "IN_PROGRESS" && "bg-primary/10 text-primary")}
-                  >
-                    {TASK_STATUS_LABEL[task.status]}
-                  </Badge>
-                  <DueLabel dueDate={task.dueDate} today={today} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardState>
     </DashboardCard>
   );
 }

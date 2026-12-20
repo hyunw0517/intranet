@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { CalendarX2, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLeaveCalendar } from "@/features/leave/hooks/use-leaves";
 import { useHolidayMap } from "@/hooks/use-holidays";
-import { eventDateSpan } from "@/lib/calendar-month";
+import { dayColor, eventDateSpan, weekdayColor } from "@/lib/calendar-month";
 import { toKstParts } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { LeaveCalendarDay } from "@/types/leave";
@@ -56,24 +56,26 @@ export function WeekScheduleCard({ reservations, leaves }: { reservations: boole
     setTab("week");
   };
 
+  // 탭 목록(제목 오른쪽)과 내용(카드 본문)이 떨어져 있어 Tabs가 카드 전체를 감싼다. (탭과 내용의 aria 연결)
   return (
-    <DashboardCard
-      title={`${isToday ? "오늘" : `${month}월 ${day}일`} 일정`}
-      actions={
-        <Tabs value={tab} onValueChange={(value) => setTab(value as ScheduleTab)}>
+    <Tabs value={tab} onValueChange={(value) => setTab(value as ScheduleTab)} className="gap-0">
+      <DashboardCard
+        title={`${isToday ? "오늘" : `${month}월 ${day}일`} 일정`}
+        actions={
           <TabsList>
             <TabsTrigger value="week">주간</TabsTrigger>
             <TabsTrigger value="month">월간</TabsTrigger>
           </TabsList>
-        </Tabs>
-      }
-    >
-      {tab === "month" ? (
-        <ScheduleCalendar selected={selected} today={today} onSelect={selectDate} />
-      ) : (
-        <WeekView selected={selected} today={today} onSelect={setSelected} reservations={reservations} leaves={leaves} />
-      )}
-    </DashboardCard>
+        }
+      >
+        <TabsContent value="week" className="flex flex-col">
+          <WeekView selected={selected} today={today} onSelect={setSelected} reservations={reservations} leaves={leaves} />
+        </TabsContent>
+        <TabsContent value="month">
+          <ScheduleCalendar selected={selected} today={today} onSelect={selectDate} />
+        </TabsContent>
+      </DashboardCard>
+    </Tabs>
   );
 }
 
@@ -131,11 +133,11 @@ function WeekView({
   const onDate = (date: string) => items.filter((item) => item.from <= date && date <= item.to);
   const loaded = !events.isLoading && !myReservations.isLoading;
 
-  const failed = events.error ?? myReservations.error ?? leaveCalendar.error;
+  // 휴가자는 덧붙이는 정보라 실패해도 일정 목록은 그대로 두고 휴가 줄에서만 알린다.
+  const failed = events.error ?? myReservations.error;
   const retry = () => {
     if (events.isError) void events.refetch();
     if (myReservations.isError) void myReservations.refetch();
-    if (leaveCalendar.isError) void leaveCalendar.refetch();
   };
 
   return (
@@ -175,10 +177,15 @@ function WeekView({
               className={cn(
                 "flex flex-col items-center gap-0.5 rounded-md py-1.5 transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
                 isSelected ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                // 오늘은 요일 색(토 파랑·일/공휴일 빨강)과 겹치지 않게 테두리로 표시한다.
+                !isSelected && date === today && "ring-1 ring-primary ring-inset",
               )}
             >
-              <span className={cn("text-xs", isSelected ? "text-primary-foreground/85" : "text-muted-foreground")}>{WEEKDAYS[index]}</span>
-              <span className={cn("text-sm font-medium tabular-nums", !isSelected && date === today && "text-primary")}>
+              {/* 월 달력과 같은 규칙: 토요일 파랑, 일요일·공휴일 빨강 (고른 날은 강조 배경이라 흰 글자) */}
+              <span className={cn("text-xs", isSelected ? "text-primary-foreground/85" : index === 0 || index === 6 ? weekdayColor(index) : "text-muted-foreground")}>
+                {WEEKDAYS[index]}
+              </span>
+              <span className={cn("text-sm font-medium tabular-nums", !isSelected && dayColor(index, !!holiday))}>
                 {Number(date.slice(8))}
               </span>
               <span
@@ -197,6 +204,8 @@ function WeekView({
           next={items.filter((item) => item.from > selected).sort((a, b) => (a.from + a.startTime).localeCompare(b.from + b.startTime))[0]}
           holiday={holidays.get(selected)}
           onLeave={leaveCalendar.data?.find((leaveDay) => leaveDay.date === selected)}
+          leaveFailed={leaveCalendar.isError}
+          onRetryLeave={() => void leaveCalendar.refetch()}
         />
       </CardState>
     </div>
@@ -209,12 +218,16 @@ function DayItems({
   next,
   holiday,
   onLeave,
+  leaveFailed,
+  onRetryLeave,
 }: {
   date: string;
   rows: ScheduleItem[];
   next: ScheduleItem | undefined;
   holiday: string | undefined;
   onLeave: LeaveCalendarDay | undefined;
+  leaveFailed: boolean;
+  onRetryLeave: () => void;
 }) {
   // 종일(또는 전날부터 이어지는) 일정을 맨 위에, 나머지는 시각 순
   const timeOf = (item: ScheduleItem) => (item.allDay || item.from !== date ? "종일" : item.startTime);
@@ -251,6 +264,14 @@ function DayItems({
       {onLeave && onLeave.count > 0 && (
         <p className="border-t pt-2 text-xs text-muted-foreground">
           휴가 {onLeave.count}명: {onLeave.people.map((person) => person.name).join(", ")}
+        </p>
+      )}
+      {leaveFailed && (
+        <p className="flex items-center gap-2 border-t pt-2 text-xs text-muted-foreground">
+          휴가자 정보를 불러오지 못했습니다.
+          <Button variant="link" size="xs" className="h-auto p-0" onClick={onRetryLeave}>
+            다시 시도
+          </Button>
         </p>
       )}
     </div>

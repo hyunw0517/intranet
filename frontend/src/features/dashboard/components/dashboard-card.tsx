@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import { ErrorState, LoadingState } from "@/components/common/data-state";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -55,6 +56,8 @@ export function StatTile({
   progress,
   highlight = false,
   isLoading = false,
+  error,
+  onRetry,
 }: {
   label: string;
   value: number | string | undefined;
@@ -65,7 +68,27 @@ export function StatTile({
   progress?: number; // 0~1, 주면 아래에 진행 막대
   highlight?: boolean;
   isLoading?: boolean;
+  error?: unknown;
+  onRetry?: () => void;
 }) {
+  // 조회 실패: 링크 안에 버튼을 둘 수 없어 링크 대신 일반 칸으로 그린다.
+  if (error && !isLoading) {
+    return (
+      <div className="flex min-w-0 flex-col rounded-lg border bg-card p-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="truncate text-sm font-medium text-muted-foreground">{label}</p>
+          {Icon && <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
+        </div>
+        <p className="mt-3 text-sm text-muted-foreground">불러오지 못했습니다.</p>
+        {onRetry && (
+          <Button variant="link" size="xs" className="h-auto w-fit p-0" onClick={onRetry}>
+            다시 시도
+          </Button>
+        )}
+      </div>
+    );
+  }
+
   const subText = highlight ? "text-primary-foreground/85" : "text-muted-foreground";
 
   return (

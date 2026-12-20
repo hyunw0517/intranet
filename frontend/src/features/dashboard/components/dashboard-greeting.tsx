@@ -19,7 +19,7 @@ export function DashboardGreeting({ approvals, leaves, projects }: { approvals: 
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <p className="text-sm font-medium text-primary">{DATE_LABEL.format(new Date())}</p>
+        <p className="text-sm font-medium text-muted-foreground">{DATE_LABEL.format(new Date())}</p>
         <h1 className="mt-1 text-2xl font-semibold md:text-[28px]">안녕하세요, {user?.name}님</h1>
         {/* 0건인 문구는 그리지 않고, 두 문구가 모두 있을 때만 사이에 점을 넣는다 */}
         <p className="mt-1 min-h-5 text-sm text-muted-foreground [&>span+span]:before:mx-1.5 [&>span+span]:before:content-['·']">

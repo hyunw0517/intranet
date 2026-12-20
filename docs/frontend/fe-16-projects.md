@@ -27,7 +27,7 @@ frontend/src/
 ├── features/project/
 │   ├── hooks/use-projects.ts             # queryKey(projectKeys·clientKeys) + 조회 훅 + 변경 훅(무효화)
 │   └── components/
-│       ├── project-nav.tsx               # 하위 탭 (상세 /projects/123도 "프로젝트" 활성)
+│       ├── project-nav.tsx               # 섹션 제목 "과제 관리" + 하위 탭 (탭 화면에서만, 상세·견적은 자기 제목)
 │       ├── project-list-view.tsx         # 목록 (PC 표 / 모바일 카드)
 │       ├── project-form-dialog.tsx       # 만들기·수정 (만들면 상세로 이동)
 │       ├── project-detail-view.tsx       # 상세 탭 + ?task 처리 + 개요 탭

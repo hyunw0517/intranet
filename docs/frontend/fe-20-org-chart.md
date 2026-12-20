@@ -35,7 +35,7 @@
 |---|---|
 | `services/api/org-chart.ts` | API 함수·타입 (백엔드 `org-chart.controller`와 1:1) |
 | `features/org-chart/hooks/use-org-chart.ts` | `orgChartKeys`, `useOrgChart`, `useDepartmentMembers`, `useDirectory`(`keepPreviousData`) |
-| `features/org-chart/components/org-chart-nav.tsx` | 하위 탭 (과제 관리 `ProjectNav`와 같은 방식) |
+| `features/org-chart/components/org-chart-nav.tsx` | 하위 탭. 섹션 제목 "조직도"는 `app/(main)/organization/layout.tsx`가 탭 위에 그린다 |
 | `features/org-chart/components/org-chart-view.tsx` | 부서 트리(접고 펼치기) + 구성원 카드. lg 미만은 트리를 [부서 선택] 버튼으로 접는다 |
 | `features/org-chart/components/directory-view.tsx` | 검색 + 표(md 이상) / 카드(md 미만) + `PaginationBar` |
 | `components/common/user-profile-content.tsx` | 사원 상세 본문 (사진·소속 전체·직급·직책·이메일·회사 전화). 조직도와 채팅이 같이 쓰고, 아래 버튼은 각 기능이 `actions`로 넣는다 |

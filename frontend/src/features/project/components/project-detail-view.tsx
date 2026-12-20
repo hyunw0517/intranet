@@ -111,8 +111,8 @@ function ProjectDetailContent({
       </div>
 
       <Tabs defaultValue="overview">
-        {/* 탭이 7개라 좁은 화면에서는 탭 줄만 가로로 넘긴다 */}
-        <TabsList className="max-w-full justify-start overflow-x-auto">
+        {/* 탭이 7개라 좁은 화면에서는 탭 줄만 가로로 넘긴다 (overflow-x만 주면 세로 스크롤바도 생겨 y는 숨김) */}
+        <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden">
           <TabsTrigger value="overview">개요</TabsTrigger>
           <TabsTrigger value="board">진척도</TabsTrigger>
           <TabsTrigger value="members">참여자 {project.members.length}</TabsTrigger>

@@ -48,7 +48,7 @@ export function PostCreateView({ boardId }: { boardId: number }) {
   }
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="mx-auto max-w-6xl">
       <PageHeader title="글쓰기" description={data.board.name} />
       <PostForm
         board={data.board}
@@ -101,7 +101,7 @@ export function PostEditView({ boardId, postId }: { boardId: number; postId: num
   }
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="mx-auto max-w-6xl">
       <PageHeader title="글 수정" description={data.board.name} />
       <PostForm
         board={data.board}

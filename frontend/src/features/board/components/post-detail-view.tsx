@@ -48,11 +48,12 @@ export function PostDetailView({ boardId, postId }: { boardId: number; postId: n
   // "(수정됨)"은 editedAt으로 판단한다 (updatedAt은 조회수·좋아요·고정에도 바뀐다)
 
   return (
-    <div className="mx-auto grid max-w-4xl gap-6">
+    <div className="mx-auto grid max-w-6xl gap-4">
       <BackLink boardId={boardId} label={post.board.name} />
 
-      <article className="grid gap-6">
-        <header className="grid gap-3 border-b pb-5">
+      {/* 머리글·본문·버튼을 한 상자 안에서 선으로 나누고, 댓글은 별도 상자 */}
+      <article className="overflow-hidden rounded-lg border bg-card">
+        <header className="grid gap-3 border-b bg-muted/40 px-4 py-5 md:px-6">
           <div className="flex flex-wrap items-center gap-1.5">
             {post.isPinned && (
               <Badge variant="secondary">
@@ -103,9 +104,10 @@ export function PostDetailView({ boardId, postId }: { boardId: number; postId: n
           )}
         </header>
 
-        <RichTextContent html={post.content} />
-
-        <PostAttachments boardId={boardId} postId={post.id} files={post.files} />
+        <div className="grid gap-6 px-4 py-6 md:px-6">
+          <RichTextContent html={post.content} />
+          <PostAttachments boardId={boardId} postId={post.id} files={post.files} />
+        </div>
 
         <PostActions boardId={boardId} post={post} />
       </article>
@@ -158,7 +160,7 @@ function PostActions({ boardId, post }: { boardId: number; post: PostDetail }) {
   });
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/40 px-4 py-3 md:px-6">
       <LikeButton boardId={boardId} post={post} />
 
       <div className="flex flex-wrap gap-2">

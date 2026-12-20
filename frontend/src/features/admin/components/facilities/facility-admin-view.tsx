@@ -74,7 +74,8 @@ function CategoryPanel({
   const items = sort.orderedIds.flatMap((id) => byId.get(id) ?? []);
 
   return (
-    <section className="grid content-start gap-3">
+    // minmax(0,1fr): 기본 auto 열은 긴 설명 줄 너비만큼 늘어나 20rem 칸을 넘고 오른쪽 패널을 덮는다
+    <section className="grid grid-cols-[minmax(0,1fr)] content-start gap-3">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">시설 분류</h2>
         <Button size="sm" variant="outline" onClick={() => open({ mode: "add" })}>

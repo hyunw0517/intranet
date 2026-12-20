@@ -22,7 +22,8 @@ export async function AppShell({ variant, children, extraNav }: AppShellProps) {
       <AppSidebar variant={variant} extraNav={extraNav} />
       <SidebarInset>
         <AppHeader variant={variant} />
-        <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-8">{children}</div>
+        {/* 넓은 화면에서도 양옆 빈 공간이 커지지 않게 최대 폭을 넉넉히 둔다. 폼처럼 좁아야 하는 화면은 각자 폭을 제한한다. */}
+        <div className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 md:px-6 xl:px-8">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   );

@@ -69,7 +69,8 @@ export function ScheduleCalendar({
                       onClick={() => onSelect(day.date)}
                       className={cn(
                         "mx-auto flex size-9 items-center justify-center rounded-full text-sm tabular-nums transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                        dayColor(day.weekday, !!holiday),
+                        // 오늘은 강조색 배경이라 요일 색(빨강·파랑)을 빼야 숫자가 보인다.
+                        day.date !== today && dayColor(day.weekday, !!holiday),
                         !day.inMonth && "opacity-40",
                         day.date === selected && "ring-1 ring-primary",
                         day.date === today && "bg-primary text-primary-foreground hover:bg-primary/90",

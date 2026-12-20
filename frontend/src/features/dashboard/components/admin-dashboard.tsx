@@ -6,7 +6,7 @@ import { Activity, CalendarX2, Lock, LogIn, LogOut, ScrollText, ShieldAlert, Use
 import { EmptyState } from "@/components/common/data-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useEnabledAddons } from "@/features/addon/hooks/use-addons";
 import { SalesExpenseChart } from "@/features/project/components/charts-lazy";
 import { useProjectStats } from "@/features/project/hooks/use-projects";
@@ -14,6 +14,7 @@ import { hasAdminPermission } from "@/lib/admin-permission";
 import { toKstParts } from "@/lib/format";
 import { useAuth } from "@/providers/auth-provider";
 import { AUDIT_ACTION_LABEL, type AuditActionType } from "@/types/audit";
+import { formatAmount } from "@/types/project";
 import { todayLabel, todayRange, useAuditLogs, useTodayAdminReservations, useUserStats } from "../hooks/use-dashboard";
 import { CardEmpty, CardState, DashboardCard, ListSkeleton, StatTile } from "./dashboard-card";
 
@@ -127,7 +128,8 @@ function UserStatTiles() {
         unit="명"
         href="/admin/users"
         icon={Lock}
-        description={data?.locked === 0 ? "잠긴 계정 없음" : "잠금 해제 필요"}
+        // 잠긴 회원만 거르는 목록 필터가 없어 해제 위치(회원 상세)를 안내한다
+        description={data?.locked === 0 ? "잠긴 계정 없음" : "회원 상세에서 해제"}
         {...state}
       />
     </div>
@@ -144,21 +146,25 @@ function ProjectStatCards() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
-      <DashboardCard
-        title="월별 매출 및 지출"
-        actions={
-          <Tabs value={range} onValueChange={(value) => setRange(value as ChartRange)}>
+      {/* 기간 탭(제목 오른쪽)과 그래프(본문)가 떨어져 있어 Tabs가 카드 전체를 감싼다 (탭과 내용의 aria 연결) */}
+      <Tabs value={range} onValueChange={(value) => setRange(value as ChartRange)} className="gap-0">
+        <DashboardCard
+          title="월별 매출 및 지출"
+          className="h-full"
+          actions={
             <TabsList aria-label="기간">
               <TabsTrigger value="6">6개월</TabsTrigger>
               <TabsTrigger value="12">12개월</TabsTrigger>
             </TabsList>
-          </Tabs>
-        }
-      >
-        <CardState isLoading={isLoading} error={error} onRetry={retry} skeleton={<Skeleton className="h-64" />}>
-          {data && <SalesExpenseChart sales={data.monthlySales} expenses={data.monthlyExpenses} months={Number(range)} />}
-        </CardState>
-      </DashboardCard>
+          }
+        >
+          <TabsContent value={range} className="flex flex-col">
+            <CardState isLoading={isLoading} error={error} onRetry={retry} skeleton={<Skeleton className="h-64" />}>
+              {data && <SalesExpenseChart sales={data.monthlySales} expenses={data.monthlyExpenses} months={Number(range)} />}
+            </CardState>
+          </TabsContent>
+        </DashboardCard>
+      </Tabs>
       {/* 월별 그래프와 달리 기간 합계라서 기간을 함께 적는다 */}
       <DashboardCard title="거래처별 매출 순위" href="/admin/projects" linkLabel="프로젝트 관리">
         <p className="-mt-2 mb-2 text-xs text-muted-foreground">최근 12개월 청구 합계</p>
@@ -188,7 +194,10 @@ function TopClientsList({ clients }: { clients: { clientId: number; name: string
               <div className="h-full rounded-full bg-primary" style={{ width: `${(Number(client.amount) / max) * 100}%` }} />
             </div>
           </div>
-          <span className="shrink-0 text-sm font-medium tabular-nums">{compactAmount.format(Number(client.amount))}</span>
+          {/* 비교하기 쉽게 줄인 표기, 정확한 금액은 마우스를 올리면 */}
+          <span className="shrink-0 text-sm font-medium tabular-nums" title={formatAmount(client.amount)}>
+            {compactAmount.format(Number(client.amount))}
+          </span>
         </li>
       ))}
     </ol>

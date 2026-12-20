@@ -86,8 +86,10 @@ App Router의 컴포넌트는 **기본이 Server Component**다. 파일 맨 위�
 
 | 구분 | 실행 위치 | 할 수 있는 것 | 이 프로젝트 예시 |
 |---|---|---|---|
-| Server | 서버(Node) | `cookies()`·DB·비밀 env 접근, JS 번들에 포함 안 됨 | `layout.tsx`, `AppShell`, `page.tsx`, `PageHeader` |
+| Server | 서버(Node) | `cookies()`·DB·비밀 env 접근, JS 번들에 포함 안 됨 | `layout.tsx`, `AppShell`, `page.tsx` |
 | Client | 브라우저(+ 첫 HTML은 서버에서도 렌더) | `useState`, `onClick`, `usePathname`, localStorage | `AppSidebar`, `AppHeader`, `ThemeToggle`, Provider들 |
+
+`PageHeader`처럼 지시어가 없고 hook도 쓰지 않는 공용 컴포넌트는 **불러오는 쪽을 따른다.** 서버 페이지에서 쓰면 서버에서만 그려지고, Client Component(예: `ProjectNav`) 안에서 쓰면 클라이언트 번들에 함께 들어간다.
 
 ### 판단 기준
 - 클릭, 상태, 브라우저 API가 필요하면 Client, 아니면 Server로 둔다.

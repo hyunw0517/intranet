@@ -35,14 +35,14 @@
 |---|---|
 | `services/api/org-chart.ts` | API 함수·타입 (백엔드 `org-chart.controller`와 1:1) |
 | `features/org-chart/hooks/use-org-chart.ts` | `orgChartKeys`, `useOrgChart`, `useDepartmentMembers`, `useDirectory`(`keepPreviousData`) |
-| `features/org-chart/components/org-chart-nav.tsx` | 하위 탭 (과제 관리 `ProjectNav`와 같은 방식) |
+| `features/org-chart/components/org-chart-nav.tsx` | 하위 탭. 섹션 제목 "조직도"는 `app/(main)/organization/layout.tsx`가 탭 위에 그린다 |
 | `features/org-chart/components/org-chart-view.tsx` | 부서 트리(접고 펼치기) + 구성원 카드. lg 미만은 트리를 [부서 선택] 버튼으로 접는다 |
 | `features/org-chart/components/directory-view.tsx` | 검색 + 표(md 이상) / 카드(md 미만) + `PaginationBar` |
 | `components/common/user-profile-content.tsx` | 사원 상세 본문 (사진·소속 전체·직급·직책·이메일·회사 전화). 조직도와 채팅이 같이 쓰고, 아래 버튼은 각 기능이 `actions`로 넣는다 |
 | `features/org-chart/components/directory-user-dialog.tsx` | 조직도·사원 검색의 상세 창 (목록 응답 그대로) |
 | `features/chat/components/chat-user-profile-dialog.tsx` | 채팅 보낸 사람 창 (`useChatUserProfile` → 사원 한 명 API) |
 | `features/chat/components/start-chat-button.tsx` | 다른 화면에서 1:1 채팅 열기. 채팅을 못 쓰거나 본인이면 그리지 않는다 |
-| `app/(main)/organization/` | `layout.tsx`(탭), `page.tsx`, `directory/page.tsx` |
+| `app/(main)/organization/` | `layout.tsx`(섹션 제목 "조직도" + 탭), `page.tsx`, `directory/page.tsx` |
 | `components/layout/nav-items.ts` | "조직도" 메뉴 |
 
 ## 3. 결정과 이유

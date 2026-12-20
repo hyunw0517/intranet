@@ -138,7 +138,7 @@ StatusForm [변경]
 
 ## 5. Server / Client Component 구분
 
-- `app/admin/**/page.tsx`는 Server Component다. 제목(`PageHeader`)·메타데이터와, 상세 페이지의 id 숫자 확인(`notFound()`)만 한다.
+- `app/admin/**/page.tsx`는 Server Component다. 제목(`PageHeader`)·메타데이터와, 상세 페이지의 id 숫자 확인(`notFound()`)만 한다. 예외로 관리자 대시보드(`app/admin/page.tsx`)는 제목 영역(날짜·회원 요약·바로가기)이 권한에 따라 달라져 `AdminDashboard`(Client)가 제목까지 그린다([FE-17](fe-17-dashboard.md)).
 - 데이터 조회는 모두 Client Component에서 한다. access token이 브라우저 메모리에만 있어서 서버에서는 인증된 요청을 보낼 수 없기 때문이다(FE-01과 같은 구조).
 - Next 16에서 동적 경로의 `params`는 Promise라서 `await params`로 꺼낸다.
 

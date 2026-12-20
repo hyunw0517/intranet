@@ -49,6 +49,43 @@ export function MonthlyAmountChart({ data, label, emptyMessage }: { data: Monthl
   );
 }
 
+// 월별 매출·지출을 한 그래프에 나란히 (관리자 대시보드). months로 최근 N개월만 보인다.
+// 강조색 하나 규칙에 맞춰 매출은 진한 남색, 지출은 옅은 남색으로 구분한다.
+export function SalesExpenseChart({ sales, expenses, months }: { sales: MonthlyAmount[]; expenses: MonthlyAmount[]; months: number }) {
+  const expenseByMonth = new Map(expenses.map((d) => [d.month, Number(d.amount)]));
+  const rows = sales.slice(-months).map((d) => ({ month: d.month, sales: Number(d.amount), expenses: expenseByMonth.get(d.month) ?? 0 }));
+  if (rows.every((r) => r.sales === 0 && r.expenses === 0)) return <EmptyState message={`최근 ${months}개월 동안 매출·지출이 없습니다.`} />;
+
+  const config = {
+    sales: { label: "매출", color: "var(--chart-1)" },
+    expenses: { label: "지출", color: "var(--chart-3)" },
+  } satisfies ChartConfig;
+
+  // 범례는 매출 → 지출 순서로 직접 그린다. 그래프는 카드 높이(옆 순위 카드)에 맞춰 늘어난다.
+  return (
+    <div className="flex flex-1 flex-col gap-2">
+      <div className="flex items-center gap-4 text-xs text-muted-foreground" aria-hidden>
+        {(["sales", "expenses"] as const).map((key) => (
+          <span key={key} className="flex items-center gap-1.5">
+            <span className="size-2.5 rounded-sm" style={{ background: config[key].color }} />
+            {config[key].label}
+          </span>
+        ))}
+      </div>
+      <ChartContainer config={config} className="aspect-auto min-h-64 w-full flex-1" role="img" aria-label={`최근 ${months}개월 매출·지출 막대 그래프`}>
+        <BarChart data={rows} margin={{ left: 4, right: 4, top: 8 }}>
+          <CartesianGrid vertical={false} />
+          <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={monthTick} interval="preserveStart" minTickGap={10} fontSize={11} />
+          <YAxis tickLine={false} axisLine={false} width={48} tickFormatter={axisAmount} fontSize={11} />
+          <ChartTooltip content={<ChartTooltipContent labelFormatter={(value) => monthLabel(String(value))} formatter={amountRow(config)} />} />
+          <Bar dataKey="sales" fill="var(--color-sales)" radius={[3, 3, 0, 0]} maxBarSize={20} />
+          <Bar dataKey="expenses" fill="var(--color-expenses)" radius={[3, 3, 0, 0]} maxBarSize={20} />
+        </BarChart>
+      </ChartContainer>
+    </div>
+  );
+}
+
 // 항목별 예산 대비 지출 - 예산을 넘은 항목의 지출 막대는 빨간색
 export function BudgetCompareChart({ data }: { data: BudgetCategorySummary[] }) {
   if (data.length === 0) return <EmptyState message="예산이나 지출을 입력하면 항목별로 비교해 보여 줍니다." />;

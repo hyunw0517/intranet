@@ -28,6 +28,13 @@ export function todayRange(): CalendarRange & { date: string } {
   return { date, ...dayRange(date) };
 }
 
+const TODAY_LABEL = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "long" });
+
+// 인사 영역의 날짜 ("12월 20일 일요일", KST)
+export function todayLabel(): string {
+  return TODAY_LABEL.format(new Date());
+}
+
 // ── "yyyy-MM-dd" 날짜 계산 (시간대와 무관하게 UTC 자정으로 계산한다) ──
 
 export function addDays(date: string, days: number): string {

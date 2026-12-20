@@ -20,6 +20,7 @@ import { getErrorMessage } from "@/lib/error-message";
 import { formatDateTime } from "@/lib/format";
 import { resetPassword, unlockLogin } from "@/services/api/auth";
 import { deleteUser, type AdminUserDetail } from "@/services/api/users";
+import { dashboardKeys } from "@/features/dashboard/hooks/use-dashboard";
 import { adminUserKeys, useAdminUserMutation } from "../../hooks/use-admin-users";
 
 // 로그인 잠금 해제 + 비밀번호 초기화 + 회원 삭제
@@ -171,6 +172,8 @@ function DeleteUserRow({ user, isSelf }: { user: AdminUserDetail; isSelf: boolea
     mutationFn: () => deleteUser(user.id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: adminUserKeys.all, refetchType: "none" });
+      // 가입 대기·잠금 회원을 지우면 사이드바 배지 숫자도 바뀐다
+      void queryClient.invalidateQueries({ queryKey: dashboardKeys.userStats() });
       toast.success(`${user.name} 회원을 삭제했습니다.`);
       router.replace("/admin/users");
     },

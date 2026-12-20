@@ -27,14 +27,26 @@
 - 위젯마다 로딩 중 skeleton, 빈 상태 문구, 오류 시 [다시 시도]를 따로 보여 준다. 요약 카드는 실패하면 링크 대신 "불러오지 못했습니다 · 다시 시도"를 보인다.
 - 날짜·연도는 모두 KST 기준이다(연차 연도 포함). 화면을 연 채 자정을 넘기면 새로고침해야 "오늘"이 바뀐다.
 - 꺼진 애드온의 카드는 만들지 않는다. 컴포넌트가 마운트되지 않으므로 그 API도 호출하지 않는다.
-- 관리자 카드는 그 기능을 가진 관리자에게만 보인다.
+### 관리자 대시보드 배치
+
+```text
+제목 영역        "날짜 · 관리자" · "관리자 대시보드" · "가입 승인 대기 N명 · 재직 회원 N명"(대기 0명은 생략) · [감사 로그] [가입 승인 관리]
+회원 현황 카드   가입 승인 대기(1명 이상일 때만 강조) · 재직 회원 · 비활성 회원 · 로그인 잠금
+2열(넓게/좁게)   월별 매출 및 지출(한 그래프, 6개월/12개월) / 거래처별 매출 순위(최근 12개월 합계, 순위 목록 + 막대)
+2열              오늘 예약(건수, 최대 6건) / 최근 관리 활동(행동별 아이콘, 5건)
+```
+
+- 관리자 카드는 그 기능을 가진 관리자에게만 보인다. 제목 영역 버튼도 같은 기준이다([감사 로그]는 `AUDIT`, [가입 승인 관리]는 `USERS`).
+- 매출·지출 그래프는 강조색 하나 규칙에 맞춰 매출은 진한 남색(`--chart-1`), 지출은 옅은 남색(`--chart-3`)이다. 6개월은 같은 응답(최근 12개월)의 뒤쪽 6개월만 보인다. 그래프는 옆 순위 카드 높이에 맞춰 늘어난다.
+- 사이드바 [회원 관리] 옆에 가입 승인 대기 수 배지(0명이면 숨김). 회원 현황 카드와 같은 queryKey라 요청은 한 번이다. 회원 관리 화면에서 승인·상태 변경·잠금 해제·삭제를 하면 이 현황(`dashboardKeys.userStats`)도 다시 조회해 배지가 바로 바뀐다.
+- 로그인 잠금 카드는 잠긴 회원만 거르는 목록 필터가 없어, 1명 이상이면 "회원 상세에서 해제"로 해제 위치를 안내한다. 거래처 순위 금액은 줄인 표기(16.9억)이고 마우스를 올리면 정확한 금액이 보인다.
 
 | 관리자 카드 | 필요한 기능 |
 |---|---|
-| 회원 현황 | `USERS` |
-| 매출·지출 그래프 | `PROJECTS` + 애드온 `projects` |
+| 회원 현황, [가입 승인 관리], 회원 관리 배지 | `USERS` |
+| 매출·지출 그래프, 거래처별 매출 순위 | `PROJECTS` + 애드온 `projects` |
 | 오늘 예약 | `RESERVATIONS` + 애드온 `reservations` |
-| 최근 관리 활동, 감사 로그 화면 | `AUDIT` |
+| 최근 관리 활동, [감사 로그], 감사 로그 화면 | `AUDIT` |
 
 ## 2. 구조
 
@@ -47,7 +59,9 @@
 | `src/features/dashboard/components/week-schedule-card.tsx` | 일정 카드 (주간 7칸 + 고른 날 일정, 월간 탭) |
 | `src/features/dashboard/components/recent-notices-card.tsx` | 최근 공지 |
 | `src/features/approval/components/approval-pending-badge.tsx` | 사이드바 결재 대기 건수 배지 |
-| `src/features/dashboard/components/admin-dashboard.tsx` | 관리자 대시보드 카드 |
+| `src/features/dashboard/components/admin-dashboard.tsx` | 관리자 대시보드 (제목 영역, 회원 현황, 매출·지출, 거래처 순위 목록, 오늘 예약, 최근 관리 활동) |
+| `src/features/dashboard/components/users-pending-badge.tsx` | 관리자 사이드바 가입 승인 대기 배지 |
+| `src/features/project/components/project-charts.tsx` | `SalesExpenseChart`(관리자 대시보드의 매출·지출 한 그래프) 등 과제 관리 그래프 |
 | `src/features/dashboard/components/schedule-calendar.tsx` | 일정 카드의 월 달력 (일자만 표시, 토요일 파란색·일요일과 공휴일 빨간색) |
 | `src/hooks/use-holidays.ts` | 달력에 보이는 연도의 공휴일 조회 (대시보드 달력·게시판 캘린더 공용) |
 | `src/features/dashboard/components/dashboard-card.tsx` | 카드 틀, 숫자 칸, 카드 안의 로딩·오류·빈 목록 |

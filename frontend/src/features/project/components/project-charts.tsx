@@ -50,7 +50,7 @@ export function MonthlyAmountChart({ data, label, emptyMessage }: { data: Monthl
 }
 
 // 월별 매출·지출을 한 그래프에 나란히 (관리자 대시보드). months로 최근 N개월만 보인다.
-// 강조색 하나 규칙에 맞춰 매출은 진한 남색, 지출은 옅은 남색으로 구분한다.
+// 그래프의 데이터 색은 UI 강조색 규칙과 별개로, 매출(남색)·지출(청록)이 잘 구분되게 한다.
 export function SalesExpenseChart({ sales, expenses, months }: { sales: MonthlyAmount[]; expenses: MonthlyAmount[]; months: number }) {
   const expenseByMonth = new Map(expenses.map((d) => [d.month, Number(d.amount)]));
   const rows = sales.slice(-months).map((d) => ({ month: d.month, sales: Number(d.amount), expenses: expenseByMonth.get(d.month) ?? 0 }));
@@ -58,7 +58,7 @@ export function SalesExpenseChart({ sales, expenses, months }: { sales: MonthlyA
 
   const config = {
     sales: { label: "매출", color: "var(--chart-1)" },
-    expenses: { label: "지출", color: "var(--chart-3)" },
+    expenses: { label: "지출", color: "var(--chart-2)" },
   } satisfies ChartConfig;
 
   // 범례는 매출 → 지출 순서로 직접 그린다. 그래프는 카드 높이(옆 순위 카드)에 맞춰 늘어난다.

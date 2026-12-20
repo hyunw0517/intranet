@@ -42,7 +42,7 @@
 | `features/org-chart/components/directory-user-dialog.tsx` | 조직도·사원 검색의 상세 창 (목록 응답 그대로) |
 | `features/chat/components/chat-user-profile-dialog.tsx` | 채팅 보낸 사람 창 (`useChatUserProfile` → 사원 한 명 API) |
 | `features/chat/components/start-chat-button.tsx` | 다른 화면에서 1:1 채팅 열기. 채팅을 못 쓰거나 본인이면 그리지 않는다 |
-| `app/(main)/organization/` | `layout.tsx`(탭), `page.tsx`, `directory/page.tsx` |
+| `app/(main)/organization/` | `layout.tsx`(섹션 제목 "조직도" + 탭), `page.tsx`, `directory/page.tsx` |
 | `components/layout/nav-items.ts` | "조직도" 메뉴 |
 
 ## 3. 결정과 이유

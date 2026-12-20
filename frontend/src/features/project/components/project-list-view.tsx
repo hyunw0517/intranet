@@ -93,7 +93,7 @@ export function ProjectListView() {
       ) : (
         <div className={cn("grid gap-4", isPlaceholderData && "opacity-60")}>
           {/* PC: 표 */}
-          <div className="hidden rounded-lg border md:block">
+          <div className="hidden overflow-hidden rounded-lg border md:block">
             <Table>
               <TableHeader>
                 <TableRow>

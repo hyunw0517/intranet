@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { ErrorState, LoadingState } from "@/components/common/data-state";
@@ -15,6 +14,7 @@ import { getErrorMessage } from "@/lib/error-message";
 import { deleteProject } from "@/services/api/projects";
 import { MEMBER_ROLE_LABEL, TASK_STATUS_LABEL, TASK_STATUSES, type ProjectDetail, type ProjectTask } from "@/types/project";
 import { useProject, useProjectMutation, useProjectTasks } from "../hooks/use-projects";
+import { BackLink } from "./back-link";
 import { KanbanBoard } from "./kanban-board";
 import { formatPeriod, ProgressBar, ProjectStatusBadge } from "./project-badges";
 import { ProjectBudget } from "./project-budget";
@@ -32,8 +32,14 @@ export function ProjectDetailView({ id }: { id: number }) {
   const project = useProject(id);
   const tasks = useProjectTasks(id);
 
-  if (project.isPending) return <LoadingState />;
-  if (project.isError) return <ErrorState error={project.error} onRetry={() => project.refetch()} />;
+  if (project.isPending || project.isError) {
+    return (
+      <>
+        <BackLink href="/projects" label="프로젝트 목록" />
+        {project.isPending ? <LoadingState /> : <ErrorState error={project.error} onRetry={() => project.refetch()} />}
+      </>
+    );
+  }
 
   return <ProjectDetailContent project={project.data} tasks={tasks.data} tasksError={tasks.isError ? tasks.error : null} onRetryTasks={() => tasks.refetch()} />;
 }
@@ -82,10 +88,7 @@ function ProjectDetailContent({
 
   return (
     <>
-      <Link href="/projects" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" aria-hidden />
-        프로젝트 목록
-      </Link>
+      <BackLink href="/projects" label="프로젝트 목록" />
       <PageHeader
         title={project.name}
         description={[project.client?.name, formatPeriod(project.startDate, project.endDate)].filter((v) => v && v !== "-").join(" · ") || undefined}

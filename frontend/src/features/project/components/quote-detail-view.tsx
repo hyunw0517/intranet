@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, CopyPlus, ExternalLink, Pencil, Printer, Send, Trash2, Undo2 } from "lucide-react";
+import { CheckCircle2, CopyPlus, ExternalLink, Pencil, Printer, Send, Trash2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { ErrorState, LoadingState } from "@/components/common/data-state";
@@ -20,6 +20,7 @@ import {
 } from "@/services/api/project-quotes";
 import { QUOTE_STATUS_LABEL, type QuoteDetail } from "@/types/project";
 import { useProject, useProjectMutation, useQuote } from "../hooks/use-projects";
+import { BackLink } from "./back-link";
 import { QuoteDocument } from "./quote-document";
 import { QuoteEditor } from "./quote-editor";
 import { QuoteStatusBadge } from "./quote-status-badge";
@@ -35,9 +36,11 @@ export function QuoteDetailView({ projectId, quoteId }: { projectId: number; quo
   const quote = useQuote(projectId, quoteId);
   const project = useProject(projectId);
 
-  if (quote.isPending || project.isPending) return <LoadingState />;
-  if (quote.isError) return <ErrorState error={quote.error} onRetry={() => quote.refetch()} />;
-  if (project.isError) return <ErrorState error={project.error} onRetry={() => project.refetch()} />;
+  // 불러오는 중·오류일 때도 프로젝트로 돌아갈 수 있게 링크를 둔다 (이름은 아직 몰라 "프로젝트")
+  const back = <BackLink href={`/projects/${projectId}`} label="프로젝트" className="print:hidden" />;
+  if (quote.isPending || project.isPending) return <>{back}<LoadingState /></>;
+  if (quote.isError) return <>{back}<ErrorState error={quote.error} onRetry={() => quote.refetch()} /></>;
+  if (project.isError) return <>{back}<ErrorState error={project.error} onRetry={() => project.refetch()} /></>;
 
   return <QuoteDetailContent quote={quote.data} clientId={project.data.clientId} />;
 }
@@ -86,10 +89,7 @@ function QuoteDetailContent({ quote, clientId }: { quote: QuoteDetail; clientId:
 
   return (
     <>
-      <Link href={`/projects/${quote.projectId}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground print:hidden">
-        <ArrowLeft className="size-4" aria-hidden />
-        {quote.projectName}
-      </Link>
+      <BackLink href={`/projects/${quote.projectId}`} label={quote.projectName} className="print:hidden" />
       <PageHeader title={quote.title} description={`${quote.quoteNo} · 버전 ${quote.versions.length}개`} />
 
       <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">

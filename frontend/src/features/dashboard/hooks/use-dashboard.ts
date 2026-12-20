@@ -1,6 +1,6 @@
 "use client";
 
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { fetchAuditLogs, type AuditLogQuery } from "@/services/api/audit-logs";
 import { fetchEvents, fetchRecentNotices, type CalendarRange } from "@/services/api/calendar";
 import { fetchAdminReservations, fetchMyReservations } from "@/services/api/reservations";
@@ -28,20 +28,49 @@ export function todayRange(): CalendarRange & { date: string } {
   return { date, ...dayRange(date) };
 }
 
+// ── "yyyy-MM-dd" 날짜 계산 (시간대와 무관하게 UTC 자정으로 계산한다) ──
+
+export function addDays(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+// 0 = 일요일
+export function weekdayOf(date: string): number {
+  return new Date(`${date}T00:00:00Z`).getUTCDay();
+}
+
+// 그 날짜가 속한 주의 일요일
+export function weekStartOf(date: string): string {
+  return addDays(date, -weekdayOf(date));
+}
+
+// to - from (일)
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / (24 * 60 * 60 * 1000));
+}
+
+// from(KST 00:00)부터 days일
+export function daysRange(from: string, days: number): CalendarRange {
+  return { start: dayRange(from).start, end: dayRange(addDays(from, days - 1)).end };
+}
+
 export function useRecentNotices() {
   return useQuery({ queryKey: dashboardKeys.notices(), queryFn: fetchRecentNotices });
 }
 
-export function useDayEvents(range: CalendarRange) {
-  return useQuery({ queryKey: dashboardKeys.events(range), queryFn: () => fetchEvents(range) });
+export function useRangeEvents(range: CalendarRange) {
+  return useQuery({ queryKey: dashboardKeys.events(range), queryFn: () => fetchEvents(range), placeholderData: keepPreviousData });
 }
 
-// 그날 시작하는 내 예약 (취소 제외, 시작 시각 순)
-export function useDayMyReservations(range: CalendarRange, enabled: boolean) {
+// 기간 안에 시작하는 내 예약 (취소 제외, 시작 시각 순, API 상한 100건)
+export function useRangeMyReservations(range: CalendarRange, enabled: boolean) {
   return useQuery({
     queryKey: dashboardKeys.myReservations(range),
-    queryFn: () => fetchMyReservations({ from: range.start, to: range.end, status: "RESERVED", order: "asc", take: 20 }),
+    queryFn: () => fetchMyReservations({ from: range.start, to: range.end, status: "RESERVED", order: "asc", take: 100 }),
     enabled,
+    placeholderData: keepPreviousData,
   });
 }
 

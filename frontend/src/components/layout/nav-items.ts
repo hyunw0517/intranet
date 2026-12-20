@@ -27,6 +27,7 @@ export interface NavItem {
   icon: LucideIcon;
   addon?: AddonName; // 애드온 메뉴: 그 애드온이 켜져 있을 때만 보인다. (GET /common/addons)
   permission?: AdminPermission; // 관리자 메뉴: 그 기능을 가진 ADMIN·SUPER_ADMIN에게만 보인다.
+  badge?: "approvals-pending"; // 메뉴 오른쪽 건수 배지 (사이드바가 종류별 컴포넌트를 그린다)
 }
 
 export interface NavGroup {
@@ -41,7 +42,7 @@ export const mainNav: NavGroup[] = [
     items: [
       { title: "대시보드", href: "/", icon: LayoutDashboard },
       { title: "조직도", href: "/organization", icon: Network }, // 하위 탭: 조직도 / 사원 검색
-      { title: "전자결재", href: "/approvals", icon: FileCheck, addon: "approvals" },
+      { title: "전자결재", href: "/approvals", icon: FileCheck, addon: "approvals", badge: "approvals-pending" },
       { title: "과제 관리", href: "/projects", icon: FolderKanban, addon: "projects" }, // 하위 탭: 프로젝트 / 내 할 일 / 거래처
       { title: "시설 예약", href: "/reservations", icon: CalendarClock, addon: "reservations" },
     ],

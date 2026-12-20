@@ -1,11 +1,6 @@
-import { PageHeader } from "@/components/layout/page-header";
 import { UserDashboard } from "@/features/dashboard/components/user-dashboard";
 
+// 제목은 대시보드 인사 영역(이름·날짜)이 대신한다. 카드 구성은 켜진 애드온에 따라 달라서 Client Component가 정한다.
 export default function DashboardPage() {
-  return (
-    <>
-      <PageHeader title="대시보드" description="업무 현황을 한눈에 확인합니다." />
-      <UserDashboard />
-    </>
-  );
+  return <UserDashboard />;
 }

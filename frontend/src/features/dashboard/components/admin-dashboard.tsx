@@ -21,6 +21,7 @@ import { CardEmpty, CardState, DashboardCard, ListSkeleton, StatTile } from "./d
 const RECENT_AUDIT_COUNT = 5;
 
 // 관리자 대시보드: 카드마다 그 기능을 가진 관리자에게만 보인다
+// 카드로 구성된 화면이라 루트에 data-page-canvas를 붙여 본문 바탕을 옅은 회색으로 한다 (globals.css)
 export function AdminDashboard() {
   const { user } = useAuth();
   const { data: addons, isPending } = useEnabledAddons();
@@ -34,15 +35,15 @@ export function AdminDashboard() {
 
   if (user?.role === "ADMIN" && (user.adminPermissions ?? []).length === 0) {
     return (
-      <>
+      <div className="grid gap-6" data-page-canvas>
         <AdminHeader users={false} audit={false} />
         <EmptyState message="지정된 관리자 기능이 없습니다. 슈퍼관리자에게 필요한 기능을 요청하세요." />
-      </>
+      </div>
     );
   }
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-6" data-page-canvas>
       <AdminHeader users={users} audit={audit} />
       {users && <UserStatTiles />}
       {projects && <ProjectStatCards />}
@@ -121,13 +122,14 @@ function UserStatTiles() {
         {...state}
       />
       <StatTile label="재직 회원" value={data?.active} unit="명" href="/admin/users?status=ACTIVE" icon={UserCheck} description="활성화된 임직원" {...state} />
-      <StatTile label="비활성 회원" value={data?.inactive} unit="명" href="/admin/users?status=INACTIVE" icon={UserX} description="비활성 계정 관리" {...state} />
+      <StatTile label="비활성 회원" value={data?.inactive} unit="명" href="/admin/users?status=INACTIVE" icon={UserX} tone="warning" description="비활성 계정 관리" {...state} />
       <StatTile
         label="로그인 잠금"
         value={data?.locked}
         unit="명"
         href="/admin/users"
         icon={Lock}
+        tone={data?.locked ? "warning" : "ok"}
         // 잠긴 회원만 거르는 목록 필터가 없어 해제 위치(회원 상세)를 안내한다
         description={data?.locked === 0 ? "잠긴 계정 없음" : "회원 상세에서 해제"}
         {...state}
@@ -288,7 +290,7 @@ function RecentAuditCard() {
 
 function AdminDashboardSkeleton() {
   return (
-    <div className="grid gap-6" role="status" aria-live="polite">
+    <div className="grid gap-6" role="status" aria-live="polite" data-page-canvas>
       <div className="space-y-2">
         <Skeleton className="h-4 w-40" />
         <Skeleton className="h-8 w-56" />

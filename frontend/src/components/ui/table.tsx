@@ -7,7 +7,8 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      // 본문 바탕(canvas)이 회색이라 표는 카드처럼 흰 바탕에 둔다
+      className="relative w-full overflow-x-auto bg-card"
     >
       <table
         data-slot="table"

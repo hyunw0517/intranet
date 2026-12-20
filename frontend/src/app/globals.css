@@ -6,6 +6,7 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-canvas: var(--canvas);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-pretendard), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -66,12 +67,13 @@
  */
 :root {
   --background: #ffffff;
+  --canvas: #f5f6f8; /* 본문 바탕: 흰 카드가 떠 보이게 아주 옅은 회색 */
   --foreground: #18181b;
   --card: #ffffff;
   --card-foreground: #18181b;
   --popover: #ffffff;
   --popover-foreground: #18181b;
-  --primary: #3a4e8c;
+  --primary: #4f5bd5;
   --primary-foreground: #ffffff;
   --secondary: #f1f3f6;
   --secondary-foreground: #18181b;
@@ -82,31 +84,32 @@
   --destructive: #dc2626;
   --border: #e5e7eb;
   --input: #e5e7eb;
-  --ring: #3a4e8c;
-  --chart-1: #3a4e8c;
-  --chart-2: #6b7fbd;
-  --chart-3: #a3b1da;
+  --ring: #4f5bd5;
+  --chart-1: #4f5bd5;
+  --chart-2: #20a698;
+  --chart-3: #a9b0ee;
   --chart-4: #64748b;
   --chart-5: #94a3b8;
-  --radius: 0.5rem;
-  --sidebar: #f7f8fa;
+  --radius: 0.75rem;
+  --sidebar: #ffffff;
   --sidebar-foreground: #18181b;
-  --sidebar-primary: #3a4e8c;
+  --sidebar-primary: #4f5bd5;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eceef2;
+  --sidebar-accent: #eef0fb;
   --sidebar-accent-foreground: #18181b;
   --sidebar-border: #e5e7eb;
-  --sidebar-ring: #3a4e8c;
+  --sidebar-ring: #4f5bd5;
 }
 
 .dark {
   --background: #111318;
+  --canvas: #0c0e12;
   --foreground: #f4f4f5;
   --card: #1b1e25;
   --card-foreground: #f4f4f5;
   --popover: #1b1e25;
   --popover-foreground: #f4f4f5;
-  --primary: #8299dd;
+  --primary: #9aa3f5;
   --primary-foreground: #111318;
   --secondary: #22262e;
   --secondary-foreground: #f4f4f5;
@@ -117,20 +120,28 @@
   --destructive: #f87171;
   --border: #30343d;
   --input: #30343d;
-  --ring: #8299dd;
-  --chart-1: #8299dd;
-  --chart-2: #5f75b8;
-  --chart-3: #44589a;
+  --ring: #9aa3f5;
+  --chart-1: #9aa3f5;
+  --chart-2: #3cc9b9;
+  --chart-3: #5560c9;
   --chart-4: #a1a1aa;
   --chart-5: #71717a;
   --sidebar: #171a20;
   --sidebar-foreground: #f4f4f5;
-  --sidebar-primary: #8299dd;
+  --sidebar-primary: #9aa3f5;
   --sidebar-primary-foreground: #111318;
   --sidebar-accent: #23272f;
   --sidebar-accent-foreground: #f4f4f5;
   --sidebar-border: #30343d;
-  --sidebar-ring: #8299dd;
+  --sidebar-ring: #9aa3f5;
+}
+
+/*
+ * 본문 바탕 옅은 회색(canvas): 대시보드처럼 카드로 구성된 화면만 쓴다. 화면 루트에 data-page-canvas를 붙인다.
+ * 목록·폼 화면은 카드로 감싸지 않아 흰 바탕을 유지한다. 헤더는 자기 배경(흰색)이 있어 그대로다.
+ */
+[data-slot="sidebar-inset"]:has([data-page-canvas]) {
+  background-color: var(--canvas);
 }
 
 /*
@@ -143,7 +154,7 @@ html:has([data-shell="admin"]) [data-slot="sidebar"] {
   --sidebar-accent: #2c3448;
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: #2c3448;
-  --sidebar-primary: #8299dd;
+  --sidebar-primary: #9aa3f5;
   --sidebar-primary-foreground: #111318;
   --muted-foreground: #9aa3b8;
 }

@@ -62,6 +62,7 @@ function ApprovalTiles() {
         unit="건"
         href="/approvals?box=drafts"
         icon={FilePen}
+        tone="warning"
         description={data?.drafts ? "이어서 작성하기" : "작성 중인 문서 없음"}
         isLoading={isLoading}
         error={error}
@@ -82,6 +83,7 @@ function LeaveTile() {
       unit="일"
       href="/leaves"
       icon={Plane}
+      tone="ok"
       progress={data && granted > 0 ? data.remainingDays / granted : undefined}
       description={data ? (granted > 0 ? `${granted}일 중 남음` : "부여된 연차 없음") : undefined}
       isLoading={isLoading}

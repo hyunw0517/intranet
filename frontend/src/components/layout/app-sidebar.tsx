@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useEnabledAddons } from "@/features/addon/hooks/use-addons";
 import { ApprovalPendingBadge } from "@/features/approval/components/approval-pending-badge";
+import { UsersPendingBadge } from "@/features/dashboard/components/users-pending-badge";
 import { isAdminRole } from "@/lib/admin-permission";
 import { useAuth } from "@/providers/auth-provider";
 import { filterNavForAddons, filterNavForAdminPermission, filterNavForRole, navByVariant, type ShellVariant } from "./nav-items";
@@ -84,6 +85,7 @@ export function AppSidebar({ variant, extraNav }: AppSidebarProps) {
                       </Link>
                     </SidebarMenuButton>
                     {item.badge === "approvals-pending" && <ApprovalPendingBadge />}
+                    {item.badge === "users-pending" && <UsersPendingBadge />}
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>

@@ -8,4 +8,5 @@ const loading = () => <Skeleton className="h-60 w-full" />;
 
 export const MonthlyAmountChart = dynamic(() => import("./project-charts").then((m) => m.MonthlyAmountChart), { ssr: false, loading });
 export const BudgetCompareChart = dynamic(() => import("./project-charts").then((m) => m.BudgetCompareChart), { ssr: false, loading });
+export const SalesExpenseChart = dynamic(() => import("./project-charts").then((m) => m.SalesExpenseChart), { ssr: false, loading });
 export const TopClientsChart = dynamic(() => import("./project-charts").then((m) => m.TopClientsChart), { ssr: false, loading });

@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FileText, Loader2, Paperclip, X } from "lucide-react";
+import { FileText, Loader2, Paperclip, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { getErrorMessage } from "@/lib/error-message";
 import { formatFileSize } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import {
   ATTACHMENT_EXTENSIONS,
   checkUploadFile,
@@ -28,6 +29,7 @@ interface AttachmentFieldProps {
 export function AttachmentField({ value, onChange, onUploadingChange }: AttachmentFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [dragging, setDragging] = useState(false);
   // 업로드 중 onChange가 여러 번 불려도 최신 목록에 이어 붙이도록 ref로 들고 있는다.
   const latest = useRef(value);
   useEffect(() => {
@@ -39,6 +41,7 @@ export function AttachmentField({ value, onChange, onUploadingChange }: Attachme
   }, [uploading, onUploadingChange]);
 
   const full = value.length >= MAX_ATTACHMENTS;
+  const disabled = uploading || full;
 
   const handleFiles = async (picked: File[]) => {
     const room = MAX_ATTACHMENTS - latest.current.length;
@@ -103,9 +106,6 @@ export function AttachmentField({ value, onChange, onUploadingChange }: Attachme
           }}
         />
       </div>
-      <p id="post-attachments-hint" className="text-xs text-muted-foreground">
-        파일당 200MB 이하 · 문서(pdf, hwp, office), 이미지, 동영상, txt, csv, zip
-      </p>
 
       {value.length > 0 && (
         <ul aria-labelledby="post-attachments-label" className="divide-y rounded-lg border">
@@ -130,6 +130,48 @@ export function AttachmentField({ value, onChange, onUploadingChange }: Attachme
           ))}
         </ul>
       )}
+
+      {/* 끌어다 놓기 (눌러도 파일 선택). 에디터 본문에 놓은 이미지는 본문 이미지로 들어가므로 첨부는 이 상자에만 받는다 */}
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => inputRef.current?.click()}
+        onDragOver={(e) => {
+          if (disabled || !e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+          setDragging(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          if (disabled) return;
+          const files = Array.from(e.dataTransfer.files);
+          if (files.length > 0) void handleFiles(files);
+        }}
+        aria-describedby="post-attachments-hint"
+        className={cn(
+          "flex min-h-28 flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed px-4 py-6 text-sm text-muted-foreground transition-colors",
+          "hover:border-foreground/30 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+          "disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-border disabled:hover:bg-transparent",
+          dragging && "border-primary bg-primary/5 text-primary",
+        )}
+      >
+        {uploading ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <Upload className="size-5" aria-hidden />}
+        {uploading
+          ? "올리는 중입니다"
+          : full
+            ? `첨부파일은 최대 ${MAX_ATTACHMENTS}개까지 등록할 수 있습니다`
+            : dragging
+              ? "여기에 놓으면 첨부됩니다"
+              : "파일을 여기로 끌어다 놓거나 눌러서 선택하세요"}
+      </button>
+      <p id="post-attachments-hint" className="text-xs text-muted-foreground">
+        파일당 200MB 이하 · 문서(pdf, hwp, office), 이미지, 동영상, txt, csv, zip
+      </p>
     </div>
   );
 }

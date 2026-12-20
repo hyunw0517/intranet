@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, MessageSquare } from "lucide-react";
+import { CornerDownRight, Loader2, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState, ErrorState, LoadingState } from "@/components/common/data-state";
@@ -54,7 +54,7 @@ export function CommentSection({ boardId, postId, canComment, isAnonymous }: Com
   const byId = new Map(data?.map((c) => [c.id, c]));
 
   return (
-    <section aria-labelledby="comments-title" className="grid gap-4 border-t pt-6">
+    <section aria-labelledby="comments-title" className="grid gap-4 rounded-lg border bg-card px-4 py-5 md:px-6">
       <h2 id="comments-title" className="flex items-center gap-2 font-semibold">
         <MessageSquare className="size-4 text-muted-foreground" aria-hidden />
         댓글
@@ -151,82 +151,85 @@ function CommentItem({
         "border-b py-3 last:border-b-0 pl-[calc(var(--indent)*0.75rem)] md:pl-[calc(var(--indent)*1.5rem)]",
       )}
     >
-      <div className={cn("grid gap-1.5", c.depth > 0 && "border-l-2 border-border/70 pl-3")}>
-        {c.deleted ? (
-          <p className="py-1 text-sm text-muted-foreground">(삭제된 댓글입니다)</p>
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
-              <PostAuthorLabel
-                author={c.author}
-                departmentName={c.authorDepartmentName}
-                positionName={c.authorPositionName}
-                isAnonymous={isAnonymous}
-              />
-              <time dateTime={c.createdAt} className="text-xs tabular-nums text-muted-foreground">
-                {formatDateTime(c.createdAt)}
-                {edited && " (수정됨)"}
-              </time>
-            </div>
-
-            {editing ? (
-              <CommentEditor
-                boardId={boardId}
-                postId={postId}
-                comment={c}
-                onDone={() => onActiveChange(null)}
-              />
-            ) : (
-              // 댓글은 일반 텍스트다. (HTML로 해석하지 않으므로 React가 이스케이프, 줄바꿈만 살린다)
-              <p className="whitespace-pre-wrap break-words">
-                {replyTo && <span className="mr-1 text-primary">@{replyTo}</span>}
-                {c.comment}
-              </p>
-            )}
-
-            {!editing && (canComment || c.can.edit || c.can.delete) && (
-              <div className="-ml-2 flex gap-0.5">
-                {canComment && (
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    className="text-muted-foreground"
-                    aria-expanded={replying}
-                    onClick={() => onActiveChange(replying ? null : { type: "reply", commentId: c.id })}
-                  >
-                    답글
-                  </Button>
-                )}
-                {c.can.edit && (
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    className="text-muted-foreground"
-                    onClick={() => onActiveChange({ type: "edit", commentId: c.id })}
-                  >
-                    수정
-                  </Button>
-                )}
-                {c.can.delete && (
-                  <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={() => setConfirmOpen(true)}>
-                    삭제
-                  </Button>
-                )}
+      <div className="flex gap-2">
+        {c.depth > 0 && <CornerDownRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-label="답글" />}
+        <div className="grid min-w-0 flex-1 gap-1.5">
+          {c.deleted ? (
+            <p className="py-1 text-sm text-muted-foreground">(삭제된 댓글입니다)</p>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
+                <PostAuthorLabel
+                  author={c.author}
+                  departmentName={c.authorDepartmentName}
+                  positionName={c.authorPositionName}
+                  isAnonymous={isAnonymous}
+                />
+                <time dateTime={c.createdAt} className="text-xs tabular-nums text-muted-foreground">
+                  {formatDateTime(c.createdAt)}
+                  {edited && " (수정됨)"}
+                </time>
               </div>
-            )}
-          </>
-        )}
 
-        {replying && (
-          <CommentComposer
-            boardId={boardId}
-            postId={postId}
-            parentCommentId={c.id}
-            autoFocus
-            onCancel={() => onActiveChange(null)}
-            onDone={() => onActiveChange(null)}
-          />
-        )}
+              {editing ? (
+                <CommentEditor
+                  boardId={boardId}
+                  postId={postId}
+                  comment={c}
+                  onDone={() => onActiveChange(null)}
+                />
+              ) : (
+                // 댓글은 일반 텍스트다. (HTML로 해석하지 않으므로 React가 이스케이프, 줄바꿈만 살린다)
+                <p className="whitespace-pre-wrap break-words">
+                  {replyTo && <span className="mr-1 text-primary">@{replyTo}</span>}
+                  {c.comment}
+                </p>
+              )}
+
+              {!editing && (canComment || c.can.edit || c.can.delete) && (
+                <div className="-ml-2 flex gap-0.5">
+                  {canComment && (
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      className="text-muted-foreground"
+                      aria-expanded={replying}
+                      onClick={() => onActiveChange(replying ? null : { type: "reply", commentId: c.id })}
+                    >
+                      답글
+                    </Button>
+                  )}
+                  {c.can.edit && (
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      className="text-muted-foreground"
+                      onClick={() => onActiveChange({ type: "edit", commentId: c.id })}
+                    >
+                      수정
+                    </Button>
+                  )}
+                  {c.can.delete && (
+                    <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={() => setConfirmOpen(true)}>
+                      삭제
+                    </Button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          {replying && (
+            <CommentComposer
+              boardId={boardId}
+              postId={postId}
+              parentCommentId={c.id}
+              autoFocus
+              onCancel={() => onActiveChange(null)}
+              onDone={() => onActiveChange(null)}
+            />
+          )}
+        </div>
       </div>
 
       <ConfirmDialog

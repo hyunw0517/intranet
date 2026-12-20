@@ -8,7 +8,8 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
+        // 상태 배지가 표 안에서 반복되므로 강조색을 옅은 바탕으로만 쓴다 (진한 바탕은 버튼·강조 카드에만)
+        default: "bg-primary/10 text-primary dark:bg-primary/20 [a]:hover:bg-primary/20",
         secondary:
           "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
         destructive:

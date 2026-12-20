@@ -65,12 +65,7 @@ export function MyTasksCard() {
                         <span className="block truncate font-medium">{task.title}</span>
                         <span className="block truncate text-xs text-muted-foreground">{task.project.name}</span>
                       </span>
-                      <Badge
-                        variant="secondary"
-                        className={cn(task.status === "IN_PROGRESS" && "bg-primary/10 text-primary")}
-                      >
-                        {TASK_STATUS_LABEL[task.status]}
-                      </Badge>
+                      <Badge variant={task.status === "IN_PROGRESS" ? "default" : "secondary"}>{TASK_STATUS_LABEL[task.status]}</Badge>
                       <DueLabel dueDate={task.dueDate} today={today} />
                     </Link>
                   </li>

@@ -92,7 +92,9 @@ export function BoardView({ boardId }: { boardId: number }) {
     <>
       <PageHeader
         title={board.name}
-        description={board.description ?? undefined}
+        eyebrow={`${category ? `${category.name} · ` : ""}${BOARD_TYPE_LABEL[board.type]} 게시판${board.isAnonymous ? " · 익명" : ""}`}
+        // 관리자가 설명을 이름과 같게 적은 경우 같은 글자가 두 번 보이지 않게 뺀다.
+        description={board.description && board.description !== board.name ? board.description : undefined}
         actions={
           // 쓰기 권한이 없으면 버튼을 숨긴다. (작성 API도 서버가 403으로 막는다)
           perm.write && (
@@ -105,12 +107,6 @@ export function BoardView({ boardId }: { boardId: number }) {
           )
         }
       />
-      <p className="-mt-3 mb-5 text-xs text-muted-foreground">
-        {category ? `${category.name} · ` : ""}
-        {BOARD_TYPE_LABEL[board.type]} 게시판
-        {board.isAnonymous && " · 익명"}
-      </p>
-
       {/* 캘린더 게시판은 달력(기본)·월간 일정 목록으로 본다. (검색·정렬·페이지 목록 대신) */}
       {board.type === "CALENDAR" ? (
         <CalendarBoard boardId={boardId} board={board} />

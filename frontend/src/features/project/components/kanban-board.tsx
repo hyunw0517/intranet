@@ -7,9 +7,11 @@ import {
   DragOverlay,
   KeyboardSensor,
   PointerSensor,
+  pointerWithin,
   useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
@@ -26,6 +28,18 @@ import { TASK_STATUS_LABEL, TASK_STATUSES, type ProjectTask, type ProjectTaskSta
 import { projectKeys, useProjectMutation } from "../hooks/use-projects";
 
 const COLUMN_PREFIX = "column:";
+
+// closestCorners만 쓰면 가운데 컬럼이 비어 있거나 카드가 적을 때 놓을 수 없다.
+// 컬럼 칸은 세로로 길어 모서리 평균 거리가 멀고, 양옆 컬럼의 카드가 더 가깝게 계산되기 때문이다.
+// 포인터가 들어간 칸을 먼저 쓰고(카드 > 컬럼), 컬럼 밖일 때만 가까운 모서리로 정한다.
+const kanbanCollision: CollisionDetection = (args) => {
+  const hits = pointerWithin(args);
+  if (hits.length > 0) {
+    const card = hits.find((c) => !String(c.id).startsWith(COLUMN_PREFIX));
+    return [card ?? hits[0]];
+  }
+  return closestCorners(args);
+};
 
 interface KanbanBoardProps {
   projectId: number;
@@ -114,7 +128,7 @@ export function KanbanBoard({ projectId, tasks, onOpenTask, onAddTask }: KanbanB
     <DndContext
       id={contextId}
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={kanbanCollision}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveId(null)}

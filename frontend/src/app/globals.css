@@ -159,7 +159,7 @@ html:has([data-shell="admin"]) [data-slot="sidebar"] {
     @apply border-border outline-ring/50;
   }
   body {
-    /* 기본 UI 글자 크기 14px (rem 기준값 16px은 유지) */
+    /* 기본 UI 글자 크기 15px (text-sm, 위 @theme). rem 기준값 16px은 유지 */
     @apply bg-background text-foreground text-sm;
   }
   html {

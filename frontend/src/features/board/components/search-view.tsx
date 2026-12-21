@@ -24,8 +24,9 @@ import { PostAuthorLabel } from "./post-author";
 export function SearchView() {
   const searchParams = useSearchParams();
   const q = (searchParams.get("q") ?? "").trim();
-  const boardId = Number(searchParams.get("board")) || null;
-  const page = Number(searchParams.get("page")) || 1;
+  const boardParam = searchParams.get("board");
+  const boardId = toPositiveInt(boardParam);
+  const page = toPositiveInt(searchParams.get("page")) ?? 1;
   const validQuery = q.length >= SEARCH_QUERY_MIN;
 
   return (
@@ -34,13 +35,22 @@ export function SearchView() {
       <SearchForm key={q} initialQuery={q} />
       {!validQuery ? (
         <EmptyState message={q ? `검색어를 ${SEARCH_QUERY_MIN}자 이상 입력하세요.` : "검색어를 입력하세요."} />
-      ) : boardId ? (
-        <BoardResults q={q} boardId={boardId} page={page} />
+      ) : boardParam !== null ? (
+        // 주소를 직접 고쳐 숫자가 아닌 게시판이 오면 서버에 묻지 않는다. (서버는 400이라 일반 오류 화면이 된다)
+        boardId ? <BoardResults q={q} boardId={boardId} page={page} /> : <EmptyState message={UNSEARCHABLE_BOARD} />
       ) : (
         <GroupResults q={q} />
       )}
     </div>
   );
+}
+
+const UNSEARCHABLE_BOARD = "검색할 수 없는 게시판입니다.";
+
+// URL 쿼리 → 양의 정수 (없거나 1.5·abc 같은 값이면 null)
+function toPositiveInt(value: string | null) {
+  const n = Number(value);
+  return value && Number.isInteger(n) && n > 0 ? n : null;
 }
 
 function SearchForm({ initialQuery }: { initialQuery: string }) {
@@ -125,7 +135,7 @@ function BoardResults({ q, boardId, page }: { q: string; boardId: number; page: 
   else if (isError) {
     body =
       error instanceof ApiError && error.status === 404 ? (
-        <EmptyState message="검색할 수 없는 게시판입니다." />
+        <EmptyState message={UNSEARCHABLE_BOARD} />
       ) : (
         <ErrorState error={error} onRetry={() => refetch()} />
       );

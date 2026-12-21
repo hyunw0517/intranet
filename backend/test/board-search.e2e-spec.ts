@@ -161,6 +161,13 @@ describe('통합검색', () => {
         expect( body.data ).toHaveLength( 3 );
     });
 
+    it('[더보기]: 페이지 기본값은 1쪽·20개, 정렬 방향은 받지 않는다 (최신순 고정)', async () => {
+        const res = await http().get( `/boards/search/${board.open}` ).query({ q: '검색어' }).set( auth( token.member2 ) ).expect( 200 );
+        expect( ( res.body as { meta: { page: number; take: number } } ).meta ).toMatchObject({ page: 1, take: 20 });
+
+        await http().get( `/boards/search/${board.open}` ).query({ q: '검색어', order: 'asc' }).set( auth( token.member2 ) ).expect( 400 );
+    });
+
     it('[더보기]: 캘린더·카테고리·읽을 수 없는 게시판은 404', async () => {
         await http().get( `/boards/search/${board.calendar}` ).query({ q: '검색어' }).set( auth( token.member ) ).expect( 404 );
         await http().get( `/boards/search/${category}` ).query({ q: '검색어' }).set( auth( token.member ) ).expect( 404 );

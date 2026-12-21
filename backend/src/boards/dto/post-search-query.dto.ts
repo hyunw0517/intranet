@@ -1,3 +1,4 @@
+import { OmitType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsString, Length } from 'class-validator';
 import { PagePaginationDto } from 'src/common/dto/page-pagination.dto';
@@ -17,8 +18,9 @@ export class PostSearchQueryDto {
     q: string;
 }
 
-//* 통합검색 [더보기]: 게시판 하나의 결과 페이지 (최신순 고정)
-export class PostSearchPageQueryDto extends PagePaginationDto {
+//* 통합검색 [더보기]: 게시판 하나의 결과 페이지
+// 최신순 고정이라 정렬 방향(order)은 받지 않는다.
+export class PostSearchPageQueryDto extends OmitType( PagePaginationDto, [ 'order' ] as const ) {
 
     /**
      * 검색어 (앞뒤 공백 제외 2~50자)

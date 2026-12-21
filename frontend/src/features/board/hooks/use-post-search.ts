@@ -4,9 +4,9 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { fetchBoardPostSearch, fetchPostSearch } from "@/services/api/post-search";
 import { postKeys } from "./use-posts";
 
-// 통합검색 queryKey (postKeys.all 아래 → 게시판 설정이 바뀌면 함께 무효화)
+// 통합검색 queryKey (postKeys.search 아래 → 게시판 설정 변경, 글 작성·수정·삭제 때 함께 무효화)
 export const postSearchKeys = {
-  all: [...postKeys.all, "search"] as const,
+  all: postKeys.search(),
   groups: (q: string) => [...postSearchKeys.all, "groups", q] as const,
   board: (boardId: number, q: string, page: number) => [...postSearchKeys.all, "board", boardId, q, page] as const,
 };

@@ -32,10 +32,10 @@ function useMenuEntries(variant: ShellVariant): MenuEntry[] {
   const { data: boards } = useBoardNavigation(variant === "main");
 
   return useMemo(() => {
-    const fixed = nav.flatMap((group) =>
+    const groups = nav.map((group) =>
       group.items.map((item) => ({ key: item.href, title: item.title, context: group.label, href: item.href, icon: item.icon })),
     );
-    if (variant !== "main" || !boards) return fixed;
+    if (variant !== "main" || !boards) return groups.flat();
 
     const names = new Map(boards.map((b) => [b.id, b.name]));
     const boardEntries = boards
@@ -50,7 +50,9 @@ function useMenuEntries(variant: ShellVariant): MenuEntry[] {
           icon: BOARD_ICON[b.type],
         };
       });
-    return [...fixed, ...boardEntries];
+    // 사이드바와 같은 순서: 첫 그룹(업무) → 게시판 → 나머지(개인)
+    const [first = [], ...rest] = groups;
+    return [...first, ...boardEntries, ...rest.flat()];
   }, [nav, boards, variant]);
 }
 
@@ -64,11 +66,11 @@ function useShortcutLabel() {
   );
 }
 
-// 메뉴 검색 창이 아닌 다른 모달 창이 열려 있는지
+// 메뉴 검색 창이 아닌 다른 모달 창(Dialog·AlertDialog·Sheet)이 열려 있는지
+// role="dialog"로 찾으면 팝오버(알림 등)도 걸린다. 팝오버는 메뉴 검색이 열리면 저절로 닫히므로 막지 않는다.
+const MODAL_SELECTOR = '[data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"]';
 const isOtherDialogOpen = () =>
-  Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"]')).some(
-    (el) => !el.hasAttribute("data-menu-search"),
-  );
+  Array.from(document.querySelectorAll(MODAL_SELECTOR)).some((el) => !el.hasAttribute("data-menu-search"));
 
 // 헤더 메뉴 검색: 사이드바 메뉴를 이름으로 찾아 이동 (Ctrl K / ⌘K로 열고 Esc로 닫는다)
 export function MenuSearch({ variant }: { variant: ShellVariant }) {
@@ -171,8 +173,9 @@ function MenuSearchPanel({ variant, onDone }: { variant: ShellVariant; onDone: (
           placeholder="메뉴 이름"
           role="combobox"
           aria-label="메뉴 검색"
-          aria-expanded
-          aria-controls={listId}
+          // 결과가 없으면 목록을 그리지 않으므로 펼침 상태·연결도 빼 둔다.
+          aria-expanded={results.length > 0}
+          aria-controls={results.length > 0 ? listId : undefined}
           aria-autocomplete="list"
           aria-activedescendant={results.length > 0 ? optionId(activeIndex) : undefined}
           className="h-11 min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"

@@ -2,7 +2,7 @@
 
 The diagrams in this directory use the following third-party technology marks for identification:
 
-- [Devicon](https://github.com/devicons/devicon) — Nginx, Next.js, NestJS, PostgreSQL, Prisma, Docker, GitHub, GitHub Actions, TypeScript, React, Tailwind CSS and Jest. MIT license (notice below). The vector artwork is embedded in the SVG documents and scaled for layout.
+- [Devicon](https://github.com/devicons/devicon) — Nginx, Next.js, NestJS, PostgreSQL, Prisma, Docker, GitHub and GitHub Actions. MIT license (notice below). The vector artwork is embedded in the SVG documents and scaled for layout.
 - [AWS Icons for PlantUML](https://github.com/awslabs/aws-icons-for-plantuml) — Amazon EC2, Amazon S3 and AWS Systems Manager symbols. AWS architecture symbols are reproduced as the unmodified PNG images, scaled for layout, under the source repository's [CC BY-ND 2.0 license](https://creativecommons.org/licenses/by-nd/2.0/). See the [source license](https://github.com/awslabs/aws-icons-for-plantuml/blob/main/LICENSE).
 
 All technology trademarks remain the property of their respective owners.

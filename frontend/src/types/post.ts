@@ -117,3 +117,45 @@ export interface PostComment extends AuthorSnapshot {
   updatedAt: string;
   can: { edit: boolean; delete: boolean };
 }
+
+// ── 통합검색 (GET /boards/search, /boards/search/:boardId) ──
+
+// 검색 결과의 게시판 (categoryName: 상위 카테고리 이름, 최상위 게시판이면 null)
+export interface PostSearchBoard {
+  id: number;
+  name: string;
+  type: BoardType;
+  isAnonymous: boolean;
+  categoryName: string | null;
+}
+
+// 검색 결과 한 줄 - 비밀글은 본인 글만 오므로 가린 제목이 없다. 익명 게시판의 남의 글은 작성자가 null.
+export interface PostSearchItem {
+  id: number;
+  title: string;
+  snippet: string | null; // 본문 텍스트 앞 100자 (길면 끝에 "…")
+  isSecret: boolean;
+  createdAt: string;
+  author: PostAuthor | null;
+  authorDepartmentName: string | null;
+  authorPositionName: string | null;
+}
+
+// 게시판 하나의 묶음 (posts는 최신 5개, total은 전체 건수)
+export interface PostSearchGroup {
+  board: PostSearchBoard;
+  total: number;
+  posts: PostSearchItem[];
+}
+
+// 결과가 있는 게시판만, 사이드바 순서
+export interface PostSearchResult {
+  groups: PostSearchGroup[];
+}
+
+// [더보기]: 게시판 하나의 결과 페이지
+export interface PostSearchPageResult {
+  board: PostSearchBoard;
+  data: PostSearchItem[];
+  meta: PageMeta;
+}

@@ -17,12 +17,12 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { useEnabledAddons } from "@/features/addon/hooks/use-addons";
 import { ApprovalPendingBadge } from "@/features/approval/components/approval-pending-badge";
 import { UsersPendingBadge } from "@/features/dashboard/components/users-pending-badge";
 import { isAdminRole } from "@/lib/admin-permission";
 import { useAuth } from "@/providers/auth-provider";
-import { filterNavForAddons, filterNavForAdminPermission, filterNavForRole, navByVariant, type ShellVariant } from "./nav-items";
+import type { ShellVariant } from "./nav-items";
+import { useVisibleNav } from "./use-visible-nav";
 import { isActivePath } from "./is-active-path";
 
 interface AppSidebarProps {
@@ -32,9 +32,7 @@ interface AppSidebarProps {
 
 export function AppSidebar({ variant, extraNav }: AppSidebarProps) {
   const { user } = useAuth();
-  // 애드온 목록은 GUEST에게 403이라 승인된 회원만 조회한다. (GUEST 메뉴에는 애드온이 없다)
-  const { data: addons } = useEnabledAddons(!!user && user.role !== "GUEST");
-  const nav = filterNavForAdminPermission(filterNavForAddons(filterNavForRole(navByVariant[variant], user?.role), addons?.enabled), user);
+  const nav = useVisibleNav(variant);
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const isAdmin = variant === "admin";

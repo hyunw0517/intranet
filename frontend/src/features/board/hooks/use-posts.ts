@@ -16,8 +16,6 @@ export const postKeys = {
   events: (boardId: number) => [...postKeys.all, "events", boardId] as const,
   detail: (boardId: number, postId: number) => [...postKeys.all, "detail", boardId, postId] as const,
   comments: (boardId: number, postId: number) => [...postKeys.all, "comments", boardId, postId] as const,
-  // 통합검색 (여러 게시판을 묶은 결과라 게시판 id 아래에 두지 않는다, 세부 키는 use-post-search.ts)
-  search: () => [...postKeys.all, "search"] as const,
 };
 
 // 게시판 설정 + 내 권한 (글쓰기 화면: 게시글이 없어 상세 응답을 쓸 수 없음)
@@ -83,12 +81,11 @@ export function usePostCache(boardId: number) {
         prev ? { ...prev, ...patch(prev) } : prev,
       ),
     // 목록(제목·고정·댓글 수·좋아요 수)은 다시 받아도 부작용이 없다.
-    // 글 작성·수정·삭제 후 호출하므로 캘린더 일정(일정 날짜·제목)과 통합검색 결과도 함께 다시 받는다.
+    // 글 작성·수정·삭제 후 호출하므로 캘린더 일정(일정 날짜·제목)도 함께 다시 받는다.
     invalidateLists: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: postKeys.lists(boardId) }),
         queryClient.invalidateQueries({ queryKey: postKeys.events(boardId) }),
-        queryClient.invalidateQueries({ queryKey: postKeys.search() }),
       ]),
     // 수정·삭제 후에는 바로 다시 요청하지 않고(조회수·404 깜빡임 방지) stale로만 표시한다.
     markDetailStale: (postId: number) =>

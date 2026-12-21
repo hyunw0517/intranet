@@ -12,8 +12,6 @@ import { CommentsService } from './comments.service';
 import { CommonModule } from 'src/common/common.module';
 import { CalendarController } from './calendar.controller';
 import { BoardNotifier } from './board-notifier';
-import { PostSearchController } from './post-search.controller';
-import { PostSearchService } from './post-search.service';
 
 @Module({
   imports: [
@@ -22,10 +20,9 @@ import { PostSearchService } from './post-search.service';
     CommonModule,       // FilesService (첨부·본문 이미지)
   ],
   controllers: [
-    // 고정 경로('navigation', 'events', 'search')를 가진 컨트롤러를 BoardsController(':boardId')보다 먼저 등록한다.
+    // 고정 경로('navigation', 'events')를 가진 컨트롤러를 BoardsController(':boardId')보다 먼저 등록한다.
     BoardAuthController,
     CalendarController,
-    PostSearchController,
     BoardsController,
     PostsController,
     CommentsController,
@@ -34,7 +31,6 @@ import { PostSearchService } from './post-search.service';
     BoardAuthService,
     BoardsService,
     PostsService,
-    PostSearchService,
     CommentsService,
     BoardNotifier,
   ],

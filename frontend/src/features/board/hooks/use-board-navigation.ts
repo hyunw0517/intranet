@@ -12,13 +12,13 @@ export const boardKeys = {
 };
 
 // 사이드바 게시판 메뉴와 게시판 화면(이름·설명)이 같은 캐시를 쓴다.
-// 승인 전(GUEST)은 서버가 403을 주므로 요청하지 않는다.
-export function useBoardNavigation() {
+// 승인 전(GUEST)은 서버가 403을 주므로 요청하지 않는다. enabled: 게시판 메뉴가 없는 화면(관리자)에서 요청을 막을 때
+export function useBoardNavigation(enabled = true) {
   const { user } = useAuth();
 
   return useQuery({
     queryKey: boardKeys.navigation(),
     queryFn: fetchBoardNavigation,
-    enabled: !!user && user.role !== "GUEST",
+    enabled: enabled && !!user && user.role !== "GUEST",
   });
 }

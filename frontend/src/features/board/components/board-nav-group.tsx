@@ -24,7 +24,7 @@ import { useAuth } from "@/providers/auth-provider";
 import type { BoardNavItem, BoardType } from "@/types/board";
 import { useBoardNavigation } from "../hooks/use-board-navigation";
 
-const BOARD_ICON: Record<BoardType, LucideIcon> = {
+export const BOARD_ICON: Record<BoardType, LucideIcon> = {
   CATEGORY: Folder,
   NORMAL: FileText,
   NOTICE: Megaphone,

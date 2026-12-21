@@ -60,11 +60,11 @@ PHP로 약 5년 동안 기관 시스템을 운영하며 자주 부딪혔던 문�
 
 | 구분 | 기술 |
 |---|---|
-| Backend | NestJS 11, TypeScript, Prisma 7, Socket.IO, Swagger, class-validator, sanitize-html, sharp |
-| Frontend | Next.js 16 (App Router), React 19, TanStack Query, Tailwind CSS 4, shadcn/ui, Tiptap, dnd-kit, Recharts |
-| Database | PostgreSQL 18 |
-| Test | Jest, Supertest (e2e는 별도 테스트 DB) |
-| Infra | Docker / Docker Compose, Nginx, AWS EC2 (t4g.medium, arm64), AWS S3, GHCR, Let's Encrypt |
+| **Backend** | <img src="docs/images/icons/nestjs.svg" width="20" height="20" alt="" />&nbsp; NestJS 11, TypeScript, Prisma 7, Socket.IO, Swagger, class-validator, sanitize-html, sharp |
+| **Frontend** | <img src="docs/images/icons/nextjs.svg" width="20" height="20" alt="" />&nbsp; Next.js 16 (App Router), React 19, TanStack Query, Tailwind CSS 4, shadcn/ui, Tiptap, dnd-kit, Recharts |
+| **Database** | <img src="docs/images/icons/postgresql.svg" width="20" height="20" alt="" />&nbsp; PostgreSQL 18 |
+| **Test** | <img src="docs/images/icons/jest.svg" width="20" height="20" alt="" />&nbsp; Jest, Supertest (e2e는 별도 테스트 DB) |
+| **Infra** | <img src="docs/images/icons/docker.svg" width="20" height="20" alt="" />&nbsp; Docker / Docker Compose, Nginx, AWS EC2 (t4g.medium, arm64), AWS S3, GHCR, Let's Encrypt |
 
 ---
 

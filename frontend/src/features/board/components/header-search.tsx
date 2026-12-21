@@ -34,13 +34,13 @@ export function HeaderSearch() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           maxLength={SEARCH_QUERY_MAX}
-          placeholder="게시글 검색"
-          aria-label="게시글 검색"
+          placeholder="게시글 통합검색"
+          aria-label="게시글 통합검색"
           className="h-8 w-56 pl-8"
         />
       </form>
       <Button asChild variant="ghost" size="icon" className="md:hidden">
-        <Link href="/search" aria-label="게시글 검색">
+        <Link href="/search" aria-label="게시글 통합검색">
           <Search />
         </Link>
       </Button>

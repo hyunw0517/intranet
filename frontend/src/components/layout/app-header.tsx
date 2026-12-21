@@ -12,7 +12,7 @@ import { NotificationBell } from "@/features/notification/components/notificatio
 import { ChatButton } from "@/features/chat/components/chat-button";
 import { HeaderSearch } from "@/features/board/components/header-search";
 
-// 오른쪽: 게시글 검색(직원용만) · 테마 · 알림 · 채팅 · 사용자 메뉴 (검색·알림·채팅은 GUEST에게 숨긴다)
+// 오른쪽: 게시글 통합검색(직원용만) · 테마 · 알림 · 채팅 · 사용자 메뉴 (검색·알림·채팅은 GUEST에게 숨긴다)
 export function AppHeader({ variant }: { variant: ShellVariant }) {
   const pathname = usePathname();
   const current = navByVariant[variant].flatMap((group) => group.items).find((item) => isActivePath(pathname, item.href));

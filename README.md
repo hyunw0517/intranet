@@ -98,30 +98,7 @@ PHP로 약 5년 동안 기관 시스템을 운영하며 자주 부딪혔던 문�
 
 ### 백엔드 모듈 구조: 핵심 + 애드온
 
-```mermaid
-flowchart TB
-    subgraph Core["핵심 (항상 켜짐)"]
-        auth & users & organization & boards
-        common["common<br/>(파일, 알림, 감사 로그)"]
-    end
-
-    subgraph Addons["애드온 (ADDONS 환경변수)"]
-        reservations
-        approvals
-        leaves["leaves<br/>(결재의 옵션)"]
-        chats
-        projects["projects<br/>(과제, 견적, 매출, 예산)"]
-        projectsApproval["projects-approval<br/>(결재 연결, 둘 다 켜졌을 때만)"]
-    end
-
-    reservations --> common
-    approvals --> common
-    chats --> common
-    projects --> common
-    leaves -->|처리기 등록| approvals
-    projectsApproval --> projects
-    projectsApproval -->|견적서 처리기 등록| approvals
-```
+![백엔드 모듈 구조](docs/images/module-architecture.svg)
 
 - `backend/.env`의 `ADDONS=reservations,approvals,leaves,chats,projects`로 애드온 모듈을 등록할지 정합니다. 꺼진 애드온은 **API 자체가 없고(404)**, 프론트는 `GET /common/addons` 응답으로 메뉴를 숨깁니다.
 - **의존 방향**: 애드온 → 핵심은 허용, 핵심 → 애드온은 금지. 결재 본체는 휴가 모듈을 import하지 않고, 휴가가 결재에 **문서 유형별 처리기**를 등록합니다.
@@ -130,23 +107,15 @@ flowchart TB
 
 ### 운영 배포 구조
 
-```mermaid
-flowchart LR
-    U[사용자] -->|HTTPS 443| N[Nginx]
-
-    subgraph EC2["AWS EC2 (Docker Compose)"]
-        N -->|/| F[intranet-frontend<br/>Next.js :3000]
-        N -->|/api| B[intranet-backend<br/>NestJS :3100]
-        N -->|/api/socket.io<br/>WebSocket| B
-        F -->|/api rewrite| B
-        B -->|5432| P[(intranet-db<br/>PostgreSQL 18, intranet)]
-    end
-
-    B -->|첨부, 이미지| S3[(AWS S3)]
-```
+![운영 배포 구조](docs/images/system-architecture.svg)
 
 - 외부에는 Nginx(80/443)만 노출하고, HTTPS(Let's Encrypt, 자동 갱신)도 Nginx에서 처리합니다.
 - Frontend, Backend, DB는 **별도 컨테이너**로 운영하고, DB 포트는 외부에 열지 않습니다.
+
+### CI/CD 파이프라인
+
+![CI/CD 파이프라인](docs/images/ci-cd-pipeline.svg)
+
 - GitHub Actions: PR과 `main`은 CI(lint, 타입 검사, 단위·e2e 테스트, 빌드)를 거치고, `vX.Y.Z` 태그를 push하면 arm64 이미지를 빌드해 GHCR에 올린 뒤 AWS SSM으로 서버의 `deploy.sh <태그>`를 실행합니다. SSH 포트를 열지 않고, AWS 키도 저장하지 않습니다(OIDC).
 
 ---

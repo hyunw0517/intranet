@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="570" viewBox="0 0 1200 570" role="img" aria-labelledby="title description"><title id="title">CI/CD 배포 파이프라인</title><desc id="description">버전 태그를 검증하고 CI를 실행한 후 ARM64 이미지를 빌드 및 검사해 GHCR에 푸시한다. OIDC를 사용해 AWS SSM으로 EC2 배포 스크립트를 실행하고 EC2가 이미지를 가져온다.</desc><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0L8 4L0 8z" fill="#7990a5"/></marker><marker id="blueArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0L8 4L0 8z" fill="#17568d"/></marker></defs><rect width="1200" height="570" rx="14" fill="#f7f9fc"/><g font-family="Noto Sans KR, Apple SD Gothic Neo, Malgun Gothic, Arial, sans-serif">
+<rect x="24" y="24" width="1152" height="260" rx="16" fill="#fff" stroke="#cbd7e3" stroke-width="1.8"/>
+<text x="47" y="57" font-size="23" font-weight="700" fill="#18283b" text-anchor="start">GitHub Actions</text>
+<text x="225" y="57" font-size="16" font-weight="500" fill="#53677b" text-anchor="start">버전 태그 기반 배포</text>
+<rect x="598" y="335" width="578" height="211" rx="16" fill="#fff" stroke="#cbd7e3" stroke-width="1.8"/>
+<text x="619" y="368" font-size="23" font-weight="700" fill="#18283b" text-anchor="start">AWS</text>
+<text x="829" y="368" font-size="16" font-weight="500" fill="#53677b" text-anchor="start">OIDC · SSH 미노출</text>
+<path d="M223 154H262" fill="none" stroke="#17568d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blueArrow)"/>
+<path d="M432 154H472" fill="none" stroke="#17568d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blueArrow)"/>
+<path d="M675 154H716" fill="none" stroke="#17568d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blueArrow)"/>
+<path d="M920 154H954" fill="none" stroke="#17568d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blueArrow)"/>
+<path d="M818 202V248H306V379" fill="none" stroke="#17568d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blueArrow)"/>
+<text x="510" y="239" font-size="15" font-weight="500" fill="#53677b" text-anchor="middle" paint-order="stroke" stroke="#f7f9fc" stroke-width="5" stroke-linejoin="round">이미지 push</text>
+<path d="M1057 202V311H711V408" fill="none" stroke="#17568d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blueArrow)"/>
+<text x="889" y="302" font-size="15" font-weight="500" fill="#53677b" text-anchor="middle" paint-order="stroke" stroke="#f7f9fc" stroke-width="5" stroke-linejoin="round">OIDC → 임시 AWS 자격 증명</text>
+<path d="M811 442H853" fill="none" stroke="#17568d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blueArrow)"/>
+<text x="831" y="426" font-size="13" font-weight="500" fill="#53677b" text-anchor="middle" paint-order="stroke" stroke="#f7f9fc" stroke-width="5" stroke-linejoin="round">Run</text>
+<path d="M1002 485V525H301V484" fill="none" stroke="#17568d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blueArrow)"/>
+<text x="520" y="516" font-size="15" font-weight="500" fill="#53677b" text-anchor="middle" paint-order="stroke" stroke="#f7f9fc" stroke-width="5" stroke-linejoin="round">image pull</text>
+<rect x="47" y="107" width="176" height="95" rx="10" fill="#ffffff" stroke="#cbd7e3" stroke-width="1.5"/>
+<rect x="48" y="108" width="5" height="93" rx="2" fill="#53677b" stroke="#53677b" stroke-width="0"/>
+<text x="64" y="138" font-size="20" font-weight="700" fill="#18283b" text-anchor="start">vX.Y.Z tag</text>
+<text x="64" y="162" font-size="14" font-weight="500" fill="#53677b" text-anchor="start">main 포함 확인</text>
+<rect x="262" y="107" width="170" height="95" rx="10" fill="#ffffff" stroke="#cbd7e3" stroke-width="1.5"/>
+<rect x="263" y="108" width="5" height="93" rx="2" fill="#17568d" stroke="#17568d" stroke-width="0"/>
+<text x="279" y="138" font-size="20" font-weight="700" fill="#18283b" text-anchor="start">CI</text>
+<text x="279" y="162" font-size="14" font-weight="500" fill="#17568d" text-anchor="start">lint · test · build</text>
+<rect x="472" y="107" width="203" height="95" rx="10" fill="#ffffff" stroke="#cbd7e3" stroke-width="1.5"/>
+<rect x="473" y="108" width="5" height="93" rx="2" fill="#17568d" stroke="#17568d" stroke-width="0"/>
+<text x="489" y="138" font-size="20" font-weight="700" fill="#18283b" text-anchor="start">Build arm64</text>
+<text x="489" y="162" font-size="14" font-weight="500" fill="#17568d" text-anchor="start">Frontend + Backend</text>
+<rect x="716" y="107" width="204" height="95" rx="10" fill="#ffffff" stroke="#cbd7e3" stroke-width="1.5"/>
+<rect x="717" y="108" width="5" height="93" rx="2" fill="#17568d" stroke="#17568d" stroke-width="0"/>
+<text x="733" y="138" font-size="20" font-weight="700" fill="#18283b" text-anchor="start">Check &amp; push</text>
+<text x="733" y="162" font-size="14" font-weight="500" fill="#17568d" text-anchor="start">네이티브 모듈 확인</text>
+<rect x="954" y="107" width="199" height="95" rx="10" fill="#ffffff" stroke="#cbd7e3" stroke-width="1.5"/>
+<rect x="955" y="108" width="5" height="93" rx="2" fill="#6651a1" stroke="#6651a1" stroke-width="0"/>
+<text x="971" y="138" font-size="20" font-weight="700" fill="#18283b" text-anchor="start">Deploy job</text>
+<text x="971" y="162" font-size="14" font-weight="500" fill="#6651a1" text-anchor="start">배포 명령 요청</text>
+<text x="487" y="186" font-size="13" font-weight="500" fill="#53677b" text-anchor="start">이미지 2개 병렬 빌드</text>
+<text x="731" y="186" font-size="13" font-weight="500" fill="#53677b" text-anchor="start">검사 통과 후 GHCR push</text>
+<rect x="160" y="379" width="282" height="105" rx="10" fill="#ffffff" stroke="#cbd7e3" stroke-width="1.5"/>
+<rect x="161" y="380" width="5" height="103" rx="2" fill="#17704e" stroke="#17704e" stroke-width="0"/>
+<text x="177" y="410" font-size="20" font-weight="700" fill="#18283b" text-anchor="start">GHCR</text>
+<text x="177" y="434" font-size="14" font-weight="500" fill="#17704e" text-anchor="start">버전별 컨테이너 이미지</text>
+<text x="177" y="455" font-size="13" font-weight="500" fill="#53677b" text-anchor="start">frontend + backend</text>
+<rect x="619" y="408" width="192" height="67" rx="10" fill="#ffffff" stroke="#cbd7e3" stroke-width="1.5"/>
+<rect x="620" y="409" width="5" height="65" rx="2" fill="#8a5715" stroke="#8a5715" stroke-width="0"/>
+<text x="636" y="439" font-size="20" font-weight="700" fill="#18283b" text-anchor="start">AWS SSM</text>
+<text x="636" y="463" font-size="14" font-weight="500" fill="#8a5715" text-anchor="start">Run Command</text>
+<rect x="853" y="400" width="298" height="85" rx="10" fill="#ffffff" stroke="#cbd7e3" stroke-width="1.5"/>
+<rect x="854" y="401" width="5" height="83" rx="2" fill="#8a5715" stroke="#8a5715" stroke-width="0"/>
+<text x="870" y="431" font-size="20" font-weight="700" fill="#18283b" text-anchor="start">EC2 · deploy.sh</text>
+<text x="870" y="455" font-size="14" font-weight="500" fill="#8a5715" text-anchor="start">pull → up -d → nginx reload</text>
+</g></svg>

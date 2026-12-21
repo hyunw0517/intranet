@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { PageMetaResponse } from 'src/common/dto/page-meta-response.dto';
-import { CalendarEventColor } from 'src/generated/prisma/client';
+import { BoardType, CalendarEventColor } from 'src/generated/prisma/client';
 import { BoardInfoResponse, BoardPermResponse } from './board-response.dto';
 
 //* 게시글·캘린더 응답 (Swagger 문서용 클래스)
@@ -264,4 +264,67 @@ export class CalendarEventsResponse {
     showLeaves: boolean;
 
     events: CalendarEventResponse[];
+}
+
+//! 통합검색
+
+/** 검색 결과의 게시판 */
+export class PostSearchBoardResponse {
+    id: number;
+
+    name: string;
+
+    @ApiProperty({ enum: BoardType, enumName: 'BoardType' })
+    type: BoardType;
+
+    /** 익명 게시판 (본인 글이 아니면 작성자가 null) */
+    isAnonymous: boolean;
+
+    /** 상위 카테고리 이름 (최상위 게시판이면 null) */
+    categoryName: string | null;
+}
+
+/** 검색 결과 한 줄 (비밀글은 본인 글만 나온다) */
+export class PostSearchItemResponse {
+    id: number;
+
+    title: string;
+
+    /** 본문 텍스트 앞 100자 (길면 끝에 "…", 본문이 없으면 null) */
+    snippet: string | null;
+
+    isSecret: boolean;
+
+    createdAt: Date;
+
+    author: PostAuthorResponse | null;
+
+    authorDepartmentName: string | null;
+
+    authorPositionName: string | null;
+}
+
+/** 게시판 하나의 검색 결과 묶음 */
+export class PostSearchGroupResponse {
+    board: PostSearchBoardResponse;
+
+    /** 이 게시판의 전체 결과 수 */
+    total: number;
+
+    /** 최신 5개 */
+    posts: PostSearchItemResponse[];
+}
+
+/** 통합검색 (결과가 있는 게시판만, 사이드바 순서) */
+export class PostSearchResponse {
+    groups: PostSearchGroupResponse[];
+}
+
+/** 통합검색 [더보기]: 게시판 하나의 결과 페이지 */
+export class PostSearchPageResponse {
+    board: PostSearchBoardResponse;
+
+    data: PostSearchItemResponse[];
+
+    meta: PageMetaResponse;
 }

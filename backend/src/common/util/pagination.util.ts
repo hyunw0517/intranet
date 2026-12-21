@@ -8,6 +8,9 @@ import { PagePaginationResult, CursorPaginationResult } from "../interface/pagin
 
 //! Page 기반 Pagination
 
+// 페이지 계산에는 page·take만 쓴다. (정렬 방향이 없는 DTO도 받을 수 있게)
+type PageArgsDto = Pick<PagePaginationDto, 'page' | 'take'>;
+
 //* 페이지 목록 조회: 목록 + 전체 개수를 병렬 조회해 페이지 응답으로 반환
 // - Prisma delegate를 받으면 select에 따른 반환 타입 추론이 깨져서 조회는 콜백으로 받는다.
 // ex) return PaginatePage( query,
@@ -15,7 +18,7 @@ import { PagePaginationResult, CursorPaginationResult } from "../interface/pagin
 //       () => this.prisma.users.count({ where }),
 //     );
 export async function PaginatePage<T>(
-    dto: PagePaginationDto,
+    dto: PageArgsDto,
     findPage: ( page: { skip: number; take: number } ) => Promise<T[]>,
     count: () => Promise<number>,
 ): Promise<PagePaginationResult<T>> {
@@ -24,7 +27,7 @@ export async function PaginatePage<T>(
 }
 
 //* page, take를 Prisma의 skip, take로 변환
-function PageArgs( dto: PagePaginationDto ) {
+function PageArgs( dto: PageArgsDto ) {
     return {
         skip: ( dto.page - 1 ) * dto.take,
         take: dto.take,
@@ -35,7 +38,7 @@ function PageArgs( dto: PagePaginationDto ) {
 function PageResult<T>(
     data: T[],
     total: number,
-    dto: PagePaginationDto
+    dto: PageArgsDto
 ): PagePaginationResult<T> {
     const totalPages = Math.ceil( total / dto.take );
 

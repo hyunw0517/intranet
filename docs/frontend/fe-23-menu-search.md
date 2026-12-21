@@ -40,4 +40,3 @@ features/board/
 - **다른 창이 열려 있으면 단축키를 무시**: 글·과제 수정 창 위에 메뉴 검색이 겹쳐 열리지 않게, 메뉴 검색이 아닌 모달(`data-slot`이 `dialog-content`·`alert-dialog-content`·`sheet-content`)이 열려 있으면 열지 않는다(메뉴 검색 창에는 `data-menu-search`). `role="dialog"`로 찾지 않는 이유는 팝오버(알림 등)도 그 role을 써서, 알림을 연 채로는 단축키가 막히기 때문이다.
 - **단축키 표시는 `useSyncExternalStore`**: 서버 렌더링과 첫 렌더는 `Ctrl K`, 브라우저에서 Mac이면 `⌘K`로 바꿔 hydration 불일치를 막는다.
 - **열 때마다 패널을 새로 마운트**: 닫았다 열면 검색어·선택이 초기화된다(effect로 상태를 되돌리지 않음).
-- 게시글 검색(`/search`)은 메뉴 검색으로 바꾸면서 지웠다. 경위는 [devlog](../devlog/2026-12-21.md).

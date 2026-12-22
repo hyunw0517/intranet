@@ -7,9 +7,11 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { RedisService } from 'src/common/redis/redis.service';
+import { AuthSessionsService } from 'src/auth/auth-sessions.service';
 import { AdminPermission, UserRole, UserStatus } from 'src/generated/prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { TokenVersionsService } from 'src/users/token-versions.service';
+import { createClient } from 'redis';
 import { createTestApp } from './utils/app';
 import { createTestUser, loginAs, TEST_PASSWORD } from './utils/auth';
 import { clearRedis, describeWithRedis, REDIS_TEST_URL, UNREACHABLE_REDIS_URL, waitRedisReady } from './utils/redis';
@@ -77,11 +79,61 @@ describe('access token 즉시 차단', () => {
         it.each( [
             [ '비밀번호 초기화', ( id: number ) => http().patch( `/auth/reset/pw/${id}` ) ],
             [ '퇴사 처리', ( id: number ) => http().patch( `/users/${id}/status` ).send({ status: UserStatus.RESIGNED }) ],
-            [ '회원 삭제', ( id: number ) => http().delete( `/users/${id}` ) ],
+            [ '비활성 처리', ( id: number ) => http().patch( `/users/${id}/status` ).send({ status: UserStatus.INACTIVE }) ],
         ] )('관리자 %s: 대상 회원의 토큰이 바로 401', async ( _name, act ) => {
             const user = await login();
             await act( user.id ).set( auth( superToken ) ).expect( 200 );
             await me( user.token ).expect( 401 );
+        }, TIMEOUT );
+
+        it('회원 삭제: 바로 401이고, 복구해도 삭제 전 토큰은 되살아나지 않는다', async () => {
+            const user = await login();
+            await http().delete( `/users/${user.id}` ).set( auth( superToken ) ).expect( 200 );
+            await me( user.token ).expect( 401 );
+
+            await http().patch( `/users/${user.id}/delete_recovery` ).set( auth( superToken ) ).expect( 200 );
+            await me( user.token ).expect( 401 );
+        }, TIMEOUT );
+
+        it('여러 명 일괄 퇴사: 대상 전원이 바로 401', async () => {
+            const users = [ await login(), await login() ];
+            await http().patch( '/users/bulk/status' ).set( auth( superToken ) )
+                .send({ ids: users.map( ( u ) => u.id ), status: UserStatus.RESIGNED }).expect( 200 );
+            for ( const user of users ) await me( user.token ).expect( 401 );
+        }, TIMEOUT );
+
+        it('비밀번호 변경 도중 세션 갱신이 실패해도 옛 토큰은 막는다', async () => {
+            const user = await login();
+            const renew = jest.spyOn( app.get( AuthSessionsService, { strict: false } ), 'renewSession' ).mockRejectedValueOnce( new Error( '세션 갱신 실패(테스트)' ) );
+
+            await http().patch( '/auth/change/pw' ).set( auth( user.token ) )
+                .send({ currentPassword: TEST_PASSWORD, newPassword: 'Changed1234!' }).expect( 500 );
+            renew.mockRestore();
+
+            await me( user.token ).expect( 401 );
+        }, TIMEOUT );
+
+        it('ADMIN → USER 강등은 바로 401이고, 막힌 토큰을 보내도 공개 라우트는 쓸 수 있다', async () => {
+            const admin = await login( UserRole.ADMIN );
+            await http().patch( `/users/${admin.id}/role` ).set( auth( superToken ) ).send({ role: 'USER' }).expect( 200 );
+            await me( admin.token ).expect( 401 );
+            await http().get( '/auth/consent-info' ).set( auth( admin.token ) ).expect( 200 );
+        }, TIMEOUT );
+
+        it('Redis가 응답하지 않으면 한 번만 기다린 뒤 DB로 확인한다', async () => {
+            const user = await createTestUser( prisma );
+            const versions = app.get( TokenVersionsService, { strict: false } );
+            const redis = createClient({ url: REDIS_TEST_URL });
+            await redis.connect();
+            await redis.sendCommand( [ 'CLIENT', 'PAUSE', '2500', 'ALL' ] );
+
+            const startedAt = Date.now();
+            expect( await versions.isCurrent( user.id, user.tokenVersion ) ).toBe( true );
+            expect( Date.now() - startedAt ).toBeLessThan( 900 ); // timeout 0.5초 + DB 조회
+            expect( await versions.isCurrent( user.id, user.tokenVersion - 1 ) ).toBe( false );
+
+            await redis.ping(); // 멈춤이 풀릴 때까지 기다린다
+            redis.destroy();
         }, TIMEOUT );
 
         it('본인 탈퇴: 토큰이 바로 401', async () => {

@@ -240,18 +240,21 @@ export class AuthService {
   async logoutAllDevices( user: Pick<Users, 'id'>, currentSessionId?: string, userAgent?: string ){
     const updatedUser = await this.usersService.increaseTokenVersion(user.id);
 
-    const session = await this.authSessionsService.renewSession(currentSessionId, updatedUser, userAgent);
+    // 응답 직전에 막아야 지금 기기의 다른 요청이 옛 토큰으로 401을 받는 틈이 짧다. 중간에 실패해도 옛 토큰은 막는다.
+    try{
+      const session = await this.authSessionsService.renewSession(currentSessionId, updatedUser, userAgent);
 
-    await this.tokenVersions.sync([ user.id ]); // 세션 갱신 뒤에 막아야 지금 기기가 옛 토큰으로 401을 받는 틈이 짧다
+      await this.audit.log({
+        targetId: user.id,
+        actionType: AuditActionType.LOGOUT,
+        content: `모든 기기에서 로그아웃 (현재 기기 유지): ${updatedUser.empNo}`,
+        detail: { allDevices: true, keptSessionId: session.id },
+      });
 
-    await this.audit.log({
-      targetId: user.id,
-      actionType: AuditActionType.LOGOUT,
-      content: `모든 기기에서 로그아웃 (현재 기기 유지): ${updatedUser.empNo}`,
-      detail: { allDevices: true, keptSessionId: session.id },
-    });
-
-    return this.issueTokens(updatedUser, session);
+      return this.issueTokens(updatedUser, session);
+    }finally{
+      await this.tokenVersions.sync([ user.id ]);
+    }
   }
 
   //* 로그인된 기기 목록
@@ -454,17 +457,20 @@ export class AuthService {
 
     const updatedUser = await this.usersService.updatePassword(user.id, newHash);
 
-    const session = await this.authSessionsService.renewSession(currentSessionId, updatedUser, userAgent);
+    // finally에서 sync하는 이유는 logoutAllDevices와 같다
+    try{
+      const session = await this.authSessionsService.renewSession(currentSessionId, updatedUser, userAgent);
 
-    await this.tokenVersions.sync([ user.id ]); // 순서는 logoutAllDevices와 같은 이유
+      await this.audit.log({
+        targetId: user.id,
+        actionType: AuditActionType.PASSWORD_CHANGE,
+        content: `비밀번호 변경: ${updatedUser.empNo}`,
+      });
 
-    await this.audit.log({
-      targetId: user.id,
-      actionType: AuditActionType.PASSWORD_CHANGE,
-      content: `비밀번호 변경: ${updatedUser.empNo}`,
-    });
-
-    return this.issueTokens(updatedUser, session);
+      return this.issueTokens(updatedUser, session);
+    }finally{
+      await this.tokenVersions.sync([ user.id ]);
+    }
   }
 
   //* (관리자) 비밀번호 초기화

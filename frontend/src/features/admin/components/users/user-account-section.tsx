@@ -198,7 +198,7 @@ function RoleForm({ user }: { user: AdminUserDetail }) {
   );
 }
 
-// 재직이 아닌 상태로 바꾸면 다음 토큰 재발급부터 막힌다 (이미 받은 access token은 최대 10분 유효).
+// 재직이 아닌 상태로 바꾸면 그 회원은 바로 로그아웃된다 (다음 요청부터 401).
 function StatusForm({ user }: { user: AdminUserDetail }) {
   const [status, setStatus] = useState<UserStatus>(user.status);
   const mutation = useAdminUserMutation((next: UserStatus) => updateUserStatus(user.id, next));

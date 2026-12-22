@@ -38,16 +38,18 @@ export class TokenVersionsService {
         const { client } = this.redis;
         if ( !client ) return true;
 
+        let redisOk = true;
         try {
             if ( await client.get( cacheKey( userId ) ) === String( version ) ) return true;
         } catch {
-            // 연결 오류는 RedisService가 남긴다. 아래에서 DB로 확인한다
+            redisOk = false; // 연결 오류는 RedisService가 남긴다. 아래에서 DB로 확인한다
         }
 
         const user = await this.prisma.users.findUnique({ where: { id: userId }, select: { tokenVersion: true } });
         if ( !user ) return false;
 
-        await this.raise( userId, user.tokenVersion ).catch( () => undefined ); // 저장하지 못하면 다음 요청도 DB로 확인한다
+        // 읽기가 실패했으면 쓰지 않는다. 응답 없는 Redis를 한 번 더 기다리지 않기 위해서다
+        if ( redisOk ) await this.raise( userId, user.tokenVersion ).catch( () => undefined );
         return user.tokenVersion === version;
     }
 

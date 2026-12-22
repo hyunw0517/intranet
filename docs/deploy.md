@@ -240,7 +240,7 @@ docker compose -f docker-compose.prod.yaml exec nginx nginx -s reload
 
 ### 데모 매일 초기화
 
-체험 계정 비밀번호를 공개하므로, 매일 새벽 기준 덤프(`demo/demo-base.dump`)로 DB를 되돌린다. [scripts/demo-reset.sh](../scripts/demo-reset.sh)가 백엔드 정지 → 한 트랜잭션으로 복원(실패하면 롤백) → 백엔드 시작 → nginx reload를 한다. 모든 사용자가 로그아웃된다.
+체험 계정 비밀번호를 공개하므로, 매일 새벽 기준 덤프(`demo/demo-base.dump`)로 DB를 되돌린다. [scripts/demo-reset.sh](../scripts/demo-reset.sh)가 백엔드 정지 → 한 트랜잭션으로 복원(실패하면 롤백) → Redis 비우기 → 백엔드 시작 → nginx reload를 한다. 모든 사용자가 로그아웃된다.
 
 기준 덤프 만들기(보여 줄 데이터를 바꿀 때마다 다시 뜬다. 로그인 세션은 빼고 뜬다):
 

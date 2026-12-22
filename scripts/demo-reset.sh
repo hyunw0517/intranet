@@ -29,9 +29,12 @@ if [ ! -s "$DUMP" ]; then
 fi
 
 # 어느 단계에서 실패해도 백엔드는 다시 켠다(DB는 트랜잭션이 롤백되어 초기화 전 상태)
+# --wait은 의존 서비스(redis)까지 기다려 redis만 고장 나도 실패하므로, 실패해도 nginx reload는 한다(빼면 502가 날 수 있다)
 restart_backend(){
-    "${COMPOSE[@]}" up -d --wait --wait-timeout 120 intranet-backend
-    "${COMPOSE[@]}" exec -T nginx nginx -s reload
+    local ok=0
+    "${COMPOSE[@]}" up -d --wait --wait-timeout 120 intranet-backend || ok=1
+    "${COMPOSE[@]}" exec -T nginx nginx -s reload || ok=1
+    return "$ok"
 }
 trap 'log "실패: 백엔드를 다시 켬"; restart_backend || true' ERR
 
@@ -48,5 +51,8 @@ log "초기화 시작 ($( du -h "$DUMP" | cut -f1 ))"
 "${COMPOSE[@]}" exec -T intranet-db rm -f /tmp/demo-base.dump
 
 trap - ERR
-restart_backend
+if ! restart_backend; then
+    log "복원은 끝났지만 정상이 아닌 컨테이너가 있음(docker compose ps로 확인)"
+    exit 1
+fi
 log "초기화 완료"

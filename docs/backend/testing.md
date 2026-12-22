@@ -98,7 +98,7 @@ e2e가 없던 핵심 권한 흐름 3곳. 규칙은 features.md에 이미 정한 
 ## 9. 추가 (2026-12-22 Redis 요청 수 제한 카운터)
 
 - 단위: `src/common/redis/redis-throttler.storage.spec.ts`(4개) — 한도 판정, 남은 시간, Redis 오류 시 통과, 끊긴 동안 로그를 요청마다 남기지 않음
-- e2e: `test/redis-throttle.e2e-spec.ts`(2개) — 서버 두 대가 횟수를 함께 세고 새로 뜬 서버에서도 차단 유지, Redis에 연결할 수 없으면 통과
+- e2e: `test/redis-throttle.e2e-spec.ts`(4개) — 서버 두 대가 횟수를 함께 세고 새로 뜬 서버에서도 차단 유지, Redis에 연결할 수 없거나 응답이 없으면 통과, 차단 중 요청은 시간을 늘리지 않고 끝나면 1회부터 다시 셈
   - 실제 Redis가 필요해 `REDIS_TEST_URL`이 있을 때만 돈다(없으면 건너뜀, CI는 항상 실행). `throttle:*` 키를 지우므로 시험용 Redis만 쓴다
 
 ```bash

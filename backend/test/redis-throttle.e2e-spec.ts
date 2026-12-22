@@ -7,6 +7,7 @@ import { createClient } from 'redis';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AUTH_THROTTLE_LIMIT } from 'src/auth/const/login-lock.const';
+import { RedisThrottlerStorage } from 'src/common/redis/redis-throttler.storage';
 import { RedisService } from 'src/common/redis/redis.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { createTestApp } from './utils/app';
@@ -25,9 +26,10 @@ const UNREACHABLE_URL = 'redis://127.0.0.1:1';
         apps.push( app );
         return app;
     };
+    const sleep = ( ms: number ) => new Promise( ( resolve ) => setTimeout( resolve, ms ) );
     const waitReady = async ( app: INestApplication<App> ) => {
         const { client } = app.get( RedisService, { strict: false } );
-        for ( let i = 0; i < 50 && !client?.isReady; i++ ) await new Promise( ( resolve ) => setTimeout( resolve, 100 ) );
+        for ( let i = 0; i < 50 && !client?.isReady; i++ ) await sleep( 100 );
         expect( client?.isReady ).toBe( true );
     };
     const clearCounters = async () => {
@@ -66,6 +68,37 @@ const UNREACHABLE_URL = 'redis://127.0.0.1:1';
         await waitReady( restarted );
         await login( restarted, 'NOBODY' ).expect( 429 );
     }, 60000 );
+
+    it('차단 중의 요청은 차단 시간을 늘리지 않고, 차단이 끝나면 1회부터 다시 센다', async () => {
+        const app = await startApp( REDIS_TEST_URL! );
+        await waitReady( app );
+        const storage = new RedisThrottlerStorage( app.get( RedisService, { strict: false } ).client! );
+        const hit = () => storage.increment( 'block-test', 60000, 1, 2000 ); // 한도 1회, 차단 2초
+
+        expect( ( await hit() ).isBlocked ).toBe( false );
+        expect( await hit() ).toMatchObject({ isBlocked: true, timeToBlockExpire: 2 });
+        await sleep( 1200 );
+        expect( await hit() ).toMatchObject({ isBlocked: true, timeToBlockExpire: 1 });
+        await sleep( 1000 );
+        expect( await hit() ).toMatchObject({ isBlocked: false, totalHits: 1 });
+    }, 30000 );
+
+    it('Redis가 응답하지 않으면 잠시 기다린 뒤 통과시키고, 풀리면 다시 센다', async () => {
+        const app = await startApp( REDIS_TEST_URL! );
+        await waitReady( app );
+        await resetDatabase( app.get( PrismaService ) );
+
+        const redis = createClient({ url: REDIS_TEST_URL });
+        await redis.connect();
+        await redis.sendCommand( [ 'CLIENT', 'PAUSE', '2000', 'ALL' ] );
+        const paused = await login( app, 'NOBODY1' ).expect( 401 );
+        expect( paused.headers['x-ratelimit-remaining'] ).toBe( String( AUTH_THROTTLE_LIMIT ) ); // 세지 못하고 통과
+
+        await redis.ping(); // 멈춤이 풀릴 때까지 기다린다
+        redis.destroy();
+        const resumed = await login( app, 'NOBODY2' ).expect( 401 );
+        expect( Number( resumed.headers['x-ratelimit-remaining'] ) ).toBeLessThan( AUTH_THROTTLE_LIMIT );
+    }, 30000 );
 
     it('Redis에 연결할 수 없어도 서버가 시작되고, 한도를 넘는 요청도 로그인 처리까지 간다', async () => {
         const app = await startApp( UNREACHABLE_URL );

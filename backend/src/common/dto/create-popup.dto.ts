@@ -1,7 +1,13 @@
 import { ArrayMaxSize, IsArray, IsDate, IsInt, IsNotEmpty, IsOptional, IsString, Length, Matches, MaxLength } from "class-validator";
 import { StringToDate } from "../decorator/string-to-date.decorator";
 
-//* 팝업 입력 기준 DTO (Update는 이 클래스에서 파생)
+//* 팝업 link 규칙: 빈 문자열(= 없음) 또는 /로 시작하는 사이트 안 주소
+// - //host, /\host: 브라우저가 외부 주소로 해석한다
+// - 공백·제어 문자: 브라우저가 URL에서 탭·줄바꿈을 지워 "/\t/evil.com"이 //evil.com이 된다
+export const POPUP_LINK_REGEX = /^(|\/(?![/\\])[^\s\p{Cc}]*)$/u;
+export const POPUP_LINK_MESSAGE = 'link는 /로 시작하는 사이트 안 주소만 입력할 수 있습니다. (공백 불가)';
+
+//* 팝업 생성 DTO (수정은 UpdatePopupDto - null을 막으려고 따로 선언)
 export class CreatePopupDto {
 
     /** 제목 (1~100자) */
@@ -15,11 +21,10 @@ export class CreatePopupDto {
     @IsNotEmpty()
     content: string;
 
-    /** 자세히 보기 주소 (사이트 안 주소만: /로 시작, //로 시작 불가, 500자 이하). null·빈 문자열 = 없음 */
+    /** 자세히 보기 주소 (사이트 안 주소만: /로 시작, //·/\로 시작 불가, 공백 불가, 500자 이하). null·빈 문자열 = 없음 */
     @IsString()
     @MaxLength(500)
-    // 빈 문자열은 "없음"으로 받는다. 외부 주소(https://, //host)는 받지 않는다.
-    @Matches(/^(|\/(?![/\\]).*)$/, { message: 'link는 /로 시작하는 사이트 안 주소만 입력할 수 있습니다.' })
+    @Matches(POPUP_LINK_REGEX, { message: POPUP_LINK_MESSAGE })
     @IsOptional()
     link?: string | null;
 

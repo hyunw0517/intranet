@@ -26,8 +26,11 @@ const toLocalInput = (iso: string) => {
 };
 const toIso = (local: string) => `${local}:00${KST_OFFSET}`;
 
-// 서버와 같은 규칙: 사이트 안 주소만 (/로 시작, // 또는 /\로 시작하면 외부 주소로 해석될 수 있어 막는다)
-const isInternalLink = (link: string) => link === "" || (link.startsWith("/") && !/^\/[/\\]/.test(link));
+// 서버(POPUP_LINK_REGEX)와 같은 규칙: 사이트 안 주소만
+// - // 또는 /\로 시작하면 외부 주소로 해석된다
+// - 공백·제어 문자는 받지 않는다 (브라우저가 탭을 지워 "/\t/evil.com"이 //evil.com이 된다)
+const INTERNAL_LINK = /^(|\/(?![/\\])[^\s\p{Cc}]*)$/u;
+const isInternalLink = (link: string) => INTERNAL_LINK.test(link);
 
 interface PopupFormProps {
   initial: AdminPopupDetail | null; // null이면 새 팝업
@@ -67,7 +70,7 @@ export function PopupForm({ initial, submitLabel, pending, serverError, onSubmit
     if (contentEmpty) next.content = "내용을 입력하세요.";
     if (!startAt || !endAt) next.period = "시작일시와 종료일시를 입력하세요.";
     else if (new Date(toIso(endAt)) <= new Date(toIso(startAt))) next.period = "종료일시는 시작일시보다 늦어야 합니다.";
-    if (!isInternalLink(trimmedLink)) next.link = "/로 시작하는 사이트 안 주소만 입력할 수 있습니다. (예: /boards/3/posts/120)";
+    if (!isInternalLink(trimmedLink)) next.link = "/로 시작하는 사이트 안 주소만 입력할 수 있습니다. 공백은 넣을 수 없습니다. (예: /boards/3/posts/120)";
     if (!targetAll && departmentIds.length === 0) next.departments = "대상 부서를 하나 이상 고르세요.";
     setErrors(next);
     if (Object.values(next).some(Boolean)) return;

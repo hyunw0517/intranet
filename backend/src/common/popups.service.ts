@@ -172,13 +172,11 @@ export class PopupsService {
                 endAt: body.endAt,
             };
 
-            await tx.popup.update({
-                where: { id },
-                data: {
-                    ...changedFields,
-                    content: contentFields?.content,
-                    updatedId: userId,
-                },
+            // 삭제되지 않은 행만 바꾼다. 확인(findOne)과 이 사이에 삭제됐으면 0행 → 404로 전체 롤백
+            await this.updateLivePopup( tx, id, {
+                ...changedFields,
+                content: contentFields?.content,
+                updatedId: userId,
             });
 
             if( departmentIds !== undefined ){
@@ -212,10 +210,8 @@ export class PopupsService {
         const popup = await this.findOne( id );
 
         await this.prisma.$transaction( async ( tx ) => {
-            await tx.popup.update({
-                where: { id },
-                data: { deleted: true, deletedAt: new Date(), deletedId: userId, updatedId: userId },
-            });
+            // 동시에 두 번 지우면 한쪽만 1행을 바꾸고 다른 쪽은 404 (삭제 감사 로그가 두 번 남지 않게)
+            await this.updateLivePopup( tx, id, { deleted: true, deletedAt: new Date(), deletedId: userId, updatedId: userId } );
 
             await this.filesService.softDeleteByTarget( tx, [ FileTargetType.POPUP_IMAGE ], id, userId );
 
@@ -223,6 +219,14 @@ export class PopupsService {
         });
 
         return true;
+    }
+
+    //* 삭제되지 않은 팝업만 조건부 UPDATE (바뀐 행이 없으면 404)
+    private async updateLivePopup( tx: Prisma.TransactionClient, id: number, data: Prisma.PopupUpdateManyMutationInput ){
+        const { count } = await tx.popup.updateMany({ where: { id, deleted: false }, data });
+        if( count === 0 ){
+            throw new NotFoundException('팝업을 찾을 수 없습니다.');
+        }
     }
 
     //* 노출 기간: 시작 < 종료 (지난 기간도 저장할 수 있다)

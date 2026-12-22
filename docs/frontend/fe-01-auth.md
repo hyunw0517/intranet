@@ -23,16 +23,16 @@
 | `POST /api/auth/logout/all` | `Authorization: Bearer <access>` | `{ accessToken }` + 새 refresh 쿠키 | 모든 기기 로그아웃, **지금 기기만 유지** → 응답의 새 access token으로 교체해야 함 (화면 미구현) |
 | `GET /api/auth/sessions` | `Authorization: Bearer <access>` | `[{ id, userAgent, createdAt, lastUsedAt, expiresAt, current }]` | 로그인된 기기 목록 (화면 미구현) |
 | `DELETE /api/auth/sessions/:sessionId` | `Authorization: Bearer <access>` | `true` | 특정 기기 로그아웃. 없거나 남의 세션이면 404 (화면 미구현) |
-| `PATCH /api/auth/change/pw` | `Authorization: Bearer <access>` + JSON 본문 | `{ accessToken }` + 새 refresh 쿠키 | 다른 기기는 `tokenVersion`으로 재발급 차단(access는 최대 10분 유효), 지금 기기만 유지 → **응답의 새 access token으로 교체해야 함** |
+| `PATCH /api/auth/change/pw` | `Authorization: Bearer <access>` + JSON 본문 | `{ accessToken }` + 새 refresh 쿠키 | 다른 기기는 `tokenVersion`으로 access·refresh 모두 차단, 지금 기기만 유지 → **응답의 새 access token으로 교체해야 함** |
 | 그 외 모든 API | `Authorization: Bearer <access>` | - | 전역 `AccessTokenGuard` (payload만 검증, DB 조회 없음 - 2026-11-07~) |
 
 - **쿠키**: 이름 `refreshToken`, `HttpOnly`, `Path=/api/auth`, `SameSite=Lax`, `Secure`는 `PROTOCOL=https`일 때만, 유효시간 1일(재발급마다 연장, 로그인 후 최대 7일). 로그인 유지를 선택하지 않으면 `Max-Age` 없는 세션 쿠키
 - 백엔드 구조 상세(세션 테이블, rotation, 재사용 감지)는 [../backend/jwt-auth.md](../backend/jwt-auth.md) 참고
 - **access token 유효시간**: 10분
 - **에러**
-  - 401: 토큰 없음, 서명 오류, 만료, 토큰 종류 불일치(access ↔ refresh), 재발급 때 `tokenVersion` 불일치
+  - 401: 토큰 없음, 서명 오류, 만료, 토큰 종류 불일치(access ↔ refresh), `tokenVersion` 불일치
   - 403: 권한 부족(payload의 `role` 기준), 로그인·재발급 때 회원 상태 문제(비활성, 퇴사) → **재발급을 시도하지 말고** 메시지를 보여 준 뒤 로그인 화면으로 보낸다
-  - **2026-11-07부터** 일반 API는 회원 상태·`tokenVersion`을 확인하지 않는다. 퇴사·비활성·권한 변경·다른 기기의 비밀번호 변경은 access 만료(최대 10분) 후 재발급에서 반영된다. 재발급이 403이면 `refreshAccessToken`이 실패로 처리해 로그인 화면으로 가고, 다시 로그인할 때 403 메시지가 보인다(프론트 변경 없음).
+  - **2026-12-22부터** 일반 API도 `tokenVersion`을 확인한다(운영). 퇴사·비활성·관리자 권한 회수·다른 기기의 비밀번호 변경은 다음 요청에서 바로 401이 된다. 권한이 늘어난 것은 재발급(최대 10분) 때 반영된다. 재발급이 401·403이면 `refreshAccessToken`이 실패로 처리해 로그인 화면으로 가고, 다시 로그인할 때 403 메시지가 보인다(프론트 변경 없음).
   - 메시지는 NestJS 기본 형식 `{ statusCode, message, error }` (`ApiError.messages`로 변환됨)
 
 ## 3. 프론트 구현 방침

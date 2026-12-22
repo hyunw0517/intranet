@@ -10,7 +10,7 @@ import { TokenUserPayload } from "../types/jwt-payload.type";
 //* 로그인한 사용자의 role(권한)이 특정 라우트에 접근할 수 있는지 확인하는 Guard
 //  1) @Roles(role) 이상인지
 //  2) @RequireAdmin(permission)이면 그 기능을 가졌는지
-// access token payload만 보므로 권한 변경은 다음 재발급부터 반영된다.
+// access token payload만 본다. 권한이 줄면 AccessTokenGuard가 토큰을 막고, 늘면 다음 재발급부터 반영된다.
 @Injectable()
 export class RolesGuard implements CanActivate {
 

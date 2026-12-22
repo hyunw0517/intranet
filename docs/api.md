@@ -151,7 +151,7 @@ Swagger(`/api/docs`)의 라우트별 설명으로 표현하기 어려운 공통 
 
 | 토큰 | 전달 | 유효시간 | 검증 |
 |---|---|---|---|
-| access token | 응답 본문 `{ accessToken }` → 요청 헤더 `Authorization: Bearer` | 10분 | stateless (서명·만료만, DB를 보지 않음) |
+| access token | 응답 본문 `{ accessToken }` → 요청 헤더 `Authorization: Bearer` | 10분 | 서명·만료 + `tokenVersion`(Redis, 다르면 DB로 확인) |
 | refresh token | HttpOnly 쿠키 `refreshToken`(`Path=/api/auth`, `SameSite=Lax`, https면 `Secure`) | 유휴 1일(재발급마다 연장), 세션 절대 7일 | stateful (기기 세션 `AuthSession`, 재발급마다 교체) |
 
 1. **로그인** `POST /auth/login/emp`: `Authorization: Basic base64(사번:비밀번호)`, 본문 `{ rememberMe }`. `rememberMe: false`면 refresh 쿠키가 세션 쿠키(브라우저를 닫으면 사라짐)다.
@@ -159,7 +159,7 @@ Swagger(`/api/docs`)의 라우트별 설명으로 표현하기 어려운 공통 
 3. **401**이면 `POST /auth/token/access`로 한 번 재발급하고(쿠키는 브라우저가 자동 전송) 원래 요청을 한 번 다시 보낸다. 재발급도 401이면 로그인이 만료된 것이다.
    - 재발급 때 refresh token도 새 것으로 바뀐다(rotation). 이미 바뀐 직전 토큰이 다시 오면 탈취로 보고 그 세션을 끊는다. 단, 교체 후 1분 안의 직전 토큰은 다른 탭의 동시 재발급으로 보고 허용한다.
 4. **403**은 권한 문제라 재발급해도 결과가 같다. 재발급하지 않는다.
-5. 권한 변경·퇴사·비밀번호 변경·모든 기기 로그아웃은 `tokenVersion`을 올려 기존 토큰을 무효로 만든다. access token은 stateless라 **최대 10분** 뒤에 반영된다.
+5. 관리자 권한 회수·퇴사·비활성·비밀번호 변경·모든 기기 로그아웃은 `tokenVersion`을 올려 기존 access·refresh token을 **바로** 무효로 만든다(401). 권한이 늘어난 것과 기기 하나만 로그아웃한 것은 access token에 최대 10분 뒤 반영된다.
 - 로그인·회원가입은 라우트마다 **IP당 1분 20회**를 넘으면 429(1분 뒤 풀림)(`@nestjs/throttler`). 로그인 실패는 계정 기준으로 **5회마다 10분 → 30분 → 1시간** 잠기고(429), 성공하거나 관리자가 해제하면 초기화된다. 실패 메시지는 원인(없는 사번·틀린 비밀번호)을 구분하지 않는다.
 - 상세와 프론트 구현은 [frontend/fe-01-auth.md](frontend/fe-01-auth.md), [backend/jwt-auth.md](backend/jwt-auth.md).
 
@@ -235,7 +235,7 @@ io('/chats', {
 
 - handshake에서 토큰(서명·만료)과 회원(삭제 안 됨·`tokenVersion`·재직·USER 이상)을 DB로 한 번 확인한다. 실패하면 `connect_error`에 메시지가 온다(토큰 만료면 재발급 후 다시 연결).
 - 연결되면 자기 `user:{id}` room에 들어간다. 채팅방 room은 없고, 서버가 매번 DB의 활성 참여자를 골라 각자의 room으로 보낸다.
-- **access token 만료 시각에 서버가 연결을 끊는다.** disconnect 이유가 `io server disconnect`면 클라이언트가 최신 토큰으로 다시 `connect()`한다. 권한 변경·퇴사·로그아웃이 REST와 같이 최대 10분 안에 반영된다.
+- **access token 만료 시각에 서버가 연결을 끊는다.** disconnect 이유가 `io server disconnect`면 클라이언트가 최신 토큰으로 다시 `connect()`한다. 권한 변경·퇴사·로그아웃이 소켓에는 최대 10분 안에 반영된다(REST는 바로).
 
 서버 → 클라이언트 이벤트 (namespace `/chats`):
 

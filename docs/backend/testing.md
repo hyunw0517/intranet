@@ -106,3 +106,8 @@ docker run -d --rm --name redis-test -p 127.0.0.1:6390:6379 redis:8-alpine
 REDIS_TEST_URL=redis://127.0.0.1:6390 npm run test:e2e -- redis-throttle     # Git Bash, backend/에서
 docker stop redis-test
 ```
+
+## 10. 추가 (2026-12-22 access token 즉시 차단)
+
+- e2e: `test/token-version.e2e-spec.ts`(16개) — 모든 기기 로그아웃·비밀번호 변경(지금 기기는 유지), 관리자 비밀번호 초기화·퇴사·비활성·삭제(복구 후에도)·일괄 퇴사, 본인 탈퇴, 관리자 기능 회수·강등은 바로 401, 세션 갱신이 실패해도 차단 / 권한 추가·재직 처리는 유지 / 옛 버전이 새 버전을 덮지 않음, DB가 되돌아가면 DB 기준 / 막힌 토큰도 공개 라우트는 정상 / Redis 연결 불가·무응답 시 DB로 차단 / `REDIS_URL` 없으면 만료까지 유효
+- Redis가 필요한 e2e의 공용 도구는 `test/utils/redis.ts`(`REDIS_TEST_URL`이 없으면 건너뜀, `throttle:*`·`token-version:*` 키를 지움). 실행 방법은 9장

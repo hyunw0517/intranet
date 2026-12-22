@@ -14,8 +14,8 @@
               ← access token(응답 본문) + refresh token(HttpOnly 쿠키)
 
 ② API 호출    Authorization: Bearer <access>
-              → AccessTokenGuard: 서명·만료 → type=access → payload로 req.user(id·role) 구성
-              (회원·세션 DB를 보지 않음 = stateless. 권한·상태·비밀번호 변경은 최대 10분 늦게 반영)
+              → AccessTokenGuard: 서명·만료 → type=access → ver를 Redis의 tokenVersion과 비교 → payload로 req.user(id·role) 구성
+              (같으면 DB를 보지 않음. 없거나 다르거나 Redis 장애면 DB로 확인)
 
 ③ 재발급      401 → POST /auth/token/access (쿠키 자동 전송)
               → RefreshTokenGuard: 서명·만료 → 회원 조회 → ver 일치 → 상태 → type=refresh
@@ -27,17 +27,17 @@
 
 ④ 끊기        로그아웃               → 이 기기의 세션만 폐기
               기기 로그아웃          → 지정한 세션만 폐기
-              모든 기기 로그아웃      → tokenVersion +1 (refresh 즉시 무효, access는 만료까지) + 지금 기기만 갱신
+              모든 기기 로그아웃      → tokenVersion +1 (access·refresh 즉시 무효) + 지금 기기만 갱신
               비밀번호 변경          → 위와 같음
-              관리자 비번 초기화·삭제 → tokenVersion +1 (대상 회원 전부 끊김, access는 만료까지)
-              퇴사·비활성·권한 변경   → 다음 재발급에서 반영 (최대 10분)
+              관리자 비번 초기화·삭제·퇴사·비활성·관리자 권한 회수 → tokenVersion +1 (대상 회원 전부 바로 끊김)
+              권한이 늘어남(승인·기능 추가) → 다음 재발급에서 반영 (최대 10분)
 ```
 
 기억할 원칙 다섯 가지:
 
-1. **access는 stateless, refresh는 stateful.** 일반 API는 DB 조회 없이 서명만 검증하고, 폐기가 필요한 긴 수명의 토큰만 서버가 기억한다.
+1. **access는 버전 번호 하나만, refresh는 세션 전체를 서버가 기억한다.** 일반 API는 서명과 `tokenVersion`(Redis)만 보고, 세션 테이블은 재발급에서만 본다.
 2. **JWT 검증(서명·만료)과 업무 검증(ver·상태·세션)은 다른 계층이다.** `jwtService.verify()`는 "우리가 만든 토큰인지"만 안다.
-3. **access는 payload를 믿고, 주인의 현재 상태는 재발급 때 DB로 확인한다.** payload는 발급 당시 값이라, 권한·상태 변경은 access 만료(최대 10분)까지 늦게 반영된다. (2026-11-07 결정: 10분 지연은 허용)
+3. **access는 `ver`가 지금 값과 같을 때만 payload를 믿는다.** 권한 회수·퇴사처럼 막아야 하는 변경은 `tokenVersion`을 올려 바로 끊는다. (2026-11-07에는 10분 지연을 허용했고, 2026-12-22에 Redis로 없앴다. 4.0)
 4. **이미 쓴 refresh token이 다시 오면 탈취 신호다.** 정상 사용자는 항상 최신 토큰만 갖고 있기 때문이다.
 5. **끊는 수단은 두 단계다.** 기기 하나는 세션 폐기, 전부는 `tokenVersion`.
 
@@ -91,7 +91,7 @@ JWT = `Base64URL(header).Base64URL(payload).Base64URL(signature)`
 | `sub` | ✅ | ✅ | 회원 id (JWT 표준 "subject") |
 | `empNo` | ✅ | ✅ | 사번 (재발급 때 가드가 이 값으로 회원 조회) |
 | `type` | `"access"` | `"refresh"` | 토큰 용도. 같은 키로 서명하므로 이것으로 구분한다 |
-| `ver` | ✅ | ✅ | 발급 당시 `Users.tokenVersion`. **재발급 때** DB 값과 다르면 무효 (access 검증에서는 비교하지 않음) |
+| `ver` | ✅ | ✅ | 발급 당시 `Users.tokenVersion`. 지금 값과 다르면 무효. access는 Redis(없으면 DB), refresh는 DB와 비교 |
 | `role` | ✅ | - | 발급 당시 권한. `RolesGuard`가 이 값을 쓴다. 재발급 때 DB의 최신 값으로 다시 들어감 |
 | `perms` | ✅ | - | 발급 당시 관리자 기능(`Users.adminPermissions`, ADMIN만 값이 있음). `RolesGuard`의 `@RequireAdmin` 판단과 서비스 분기에 쓴다 (features.md 5.1) |
 | `sid` | ✅ | ✅ | 세션 id (`AuthSession.id`). access에서는 "지금 기기" 식별용 |
@@ -122,8 +122,8 @@ HMACSHA256( base64Url(header) + "." + base64Url(payload), JWT_SECRET )
 | 수명 | 10분 | 1일(유휴), 세션 최대 7일 |
 | 저장 | 프론트 **메모리** | **HttpOnly 쿠키** |
 | 전송 | `Authorization: Bearer` (프론트가 직접 붙임) | 브라우저가 자동 전송 (`Path=/api/auth`) |
-| 서버 검증 | stateless (**DB 조회 없음**, payload만) | stateful (회원 + **세션 조회**) |
-| 폐기 | 못 함 (만료 대기, 최대 10분) | 세션 폐기·`tokenVersion`으로 즉시 |
+| 서버 검증 | payload + `tokenVersion`(Redis, 평소 DB 조회 없음) | stateful (회원 + **세션 조회**) |
+| 폐기 | 회원 전체는 `tokenVersion`으로 즉시, 기기 하나는 못 함(최대 10분) | 세션 폐기·`tokenVersion`으로 즉시 |
 
 - **수명이 짧은 토큰을 자주 쓰고, 수명이 긴 토큰은 드물게 쓴다.** 자주 쓰는 access가 새어도 10분이면 끝나고, 오래 사는 refresh는 노출 경로(인증 라우트)를 최소화한다.
 - **쿠키 옵션** (`refresh-cookie-const.ts`)
@@ -139,14 +139,15 @@ HMACSHA256( base64Url(header) + "." + base64Url(payload), JWT_SECRET )
 ## 4. 검증 계층 - 누가 무엇을 확인하나
 
 ```text
-요청 ─┬─ AccessTokenGuard (전역, APP_GUARD)                     ← DB 조회 없음
+요청 ─┬─ AccessTokenGuard (전역, APP_GUARD)                     ← 평소 DB 조회 없음
       │    └─ BearerTokenGuard.authenticateAccess()
       │         ① verifyToken: 서명·만료·알고리즘           ← JWT 계층
       │         ② type === 'access', role 있음 (아니면 401)
-      │         ③ req.user = { id: sub, empNo, role, tokenVersion: ver } (payload 그대로)
+      │         ③ ver === Redis의 tokenVersion (다르거나 없으면 DB로 확인, 아니면 401)
+      │         ④ req.user = { id: sub, empNo, role, tokenVersion: ver } (payload 그대로)
       │    └─ RolesGuard: req.user.role로 권한 판단
       │
-      └─ RefreshTokenGuard (재발급 라우트만)                    ← 여기서만 회원 조회
+      └─ RefreshTokenGuard (재발급 라우트만)                    ← 항상 회원 조회
            └─ 쿠키에서 꺼냄 → BearerTokenGuard.authenticate()
                 ① verifyToken
                 ② empNo로 회원 조회 (없으면 401)
@@ -163,16 +164,32 @@ HMACSHA256( base64Url(header) + "." + base64Url(payload), JWT_SECRET )
 - **`@IsPublic()` 라우트**: 전역 가드가 검증을 건너뛴다. 단 토큰이 함께 오면 `authenticateAccess()`로 검증해 `req.user`를 채운다(실패해도 비로그인 취급). refresh token은 로그인으로 인정하지 않는다.
 - **`req.user`는 payload다.** 컨트롤러가 `@User()`로 쓰는 값은 `id`·`role`·`tokenVersion`뿐이다. 이름·부서 등 회원 정보가 필요하면 서비스가 DB에서 조회한다(예: `GET /users/me` → `UsersService.getMyInfo`).
 
-### 4.0 access 검증에서 DB 조회를 뺀 이유 (2026-11-07)
+### 4.0 access 검증 방식이 바뀐 과정
 
-| | 요청마다 회원 조회 (이전) | payload만 (현재) |
-|---|---|---|
-| 일반 API 비용 | 요청마다 쿼리 1회 | 쿼리 없음 |
-| 권한 변경·퇴사·비활성 | 다음 요청부터 반영 | 다음 재발급부터 (최대 10분) |
-| 비밀번호 변경·모든 기기 로그아웃 | 다른 기기 access 즉시 401 | 다른 기기 access는 만료까지 유효, refresh는 즉시 401 |
+| | 요청마다 회원 조회 (처음) | payload만 (2026-11-07) | Redis의 `tokenVersion` 비교 (2026-12-22, 현재) |
+|---|---|---|---|
+| 일반 API 비용 | 요청마다 DB 쿼리 1회 | 없음 | Redis 조회 1회. DB는 회원마다 10분에 1번 정도 |
+| 퇴사·비활성·권한 회수·비밀번호 변경·모든 기기 로그아웃 | 바로 반영 | 최대 10분 지연 | 바로 반영 |
+| 권한이 늘어남 | 바로 반영 | 다음 재발급 | 다음 재발급 |
 
-- 요청마다 회원을 조회하면 JWT를 쓰는 이점(저장소 조회 없는 검증)이 사라져 세션 방식과 비용이 같아진다.
-- 10분 지연은 사내 시스템에서 허용 가능하다고 판단했다(사용자 결정). 즉시 반영이 필요한 상황이 생기면 access 만료를 줄이거나 짧은 캐시와 함께 조회를 되살리는 방법이 있다.
+- 11월에는 요청마다 회원을 조회하는 비용을 없애려고 10분 지연을 허용했다. 12월에 Redis를 도입하면서 DB 조회를 되살리지 않고 지연을 없앴다(사용자 결정).
+- 완전한 stateless는 아니다. 요청마다 저장소를 한 번 보는 대신, 숫자 하나만 비교해 조회를 가볍게 했다.
+- 서버 1대 규모에서는 DB의 PK 조회로도 충분히 가능하다. Redis를 쓴 이점은 DB 부하를 늘리지 않는 것과, 서버가 늘어도 같은 값을 함께 보는 것이다.
+
+**동작 (`users/token-versions.service.ts`)**
+
+```text
+isCurrent(회원, ver)  Redis 값 == ver → 통과
+                      없음 / 다름 / Redis 오류 → DB의 tokenVersion과 비교 + Redis 채우기
+sync(회원들)          DB 커밋 후 호출 → DB의 최신 값을 Redis에 쓰기 (유효시간 10분)
+```
+
+- **커밋 후에 쓰는 이유**: 먼저 쓰면 DB가 롤백됐을 때 Redis만 앞선 값이 된다.
+- **더 큰 값만 쓰는 이유(Lua)**: ① 요청 A가 DB에서 1을 읽음 → ② 퇴사 처리로 DB·Redis가 2 → ③ A가 늦게 1을 저장하면 차단이 풀린다. `tokenVersion`은 늘기만 하므로 큰 값이 최신이다.
+- **다르면 바로 거부하지 않고 DB로 확인하는 이유**: DB가 원본이다. 데모 초기화처럼 DB가 되돌아가면 Redis 값이 더 커서(초기화 스크립트가 Redis를 비우지 못한 경우), 바로 거부하면 새로 로그인한 사용자도 최대 10분 막힌다.
+- **Redis 장애**: DB로 확인하므로 차단은 유지된다. 응답이 없으면 요청마다 0.5초 기다린 뒤 DB로 간다.
+- **유효시간 10분**: 커밋 후 Redis 쓰기만 실패하면 옛 값이 남을 수 있다. access 유효시간과 같아 최악의 경우도 예전(10분 지연)보다 나빠지지 않는다.
+- **`REDIS_URL`이 없으면** 비교하지 않는다(로컬 개발). 2026-11-07 방식과 같다.
 - **재발급 라우트는 `@IsPublic()` + `@UseGuards(RefreshTokenGuard)`**: 전역 access 검사를 건너뛰되 refresh 검사는 반드시 한다. `RefreshTokenGuard`는 public 여부와 상관없이 `authenticate()`를 호출한다. (예전에 이 부분이 빠져 퇴사자도 재발급되던 버그가 있었다 → docs/portfolio.md)
 
 ### 4.1 `type` 클레임이 막는 것
@@ -264,7 +281,8 @@ POST /auth/logout/all, PATCH /auth/change/pw   (access 필요)
   ③ 새 access + 새 refresh 발급     → 프론트는 응답의 access로 교체해야 함
 ```
 
-- 다른 기기에 이미 발급된 **access token은 만료(최대 10분)까지 유효**하다. access 검증이 DB를 보지 않기 때문이다. 그 뒤 재발급이 막혀 로그아웃된다.
+- 다른 기기에 이미 발급된 access token도 바로 401이 되고, 재발급도 막혀 로그아웃된다.
+- `tokenVersions.sync`(Redis 반영)는 응답 직전에 하고, 중간에 실패해도 실행한다(`finally`). 먼저 하면 지금 기기의 다른 요청이 새 토큰을 받기 전에 401을 받는 틈이 길어진다. 응답이 도착하기 전의 짧은 틈은 남는다.
 - `tokenVersion`을 쓰는 이유: 다른 세션 행을 일일이 폐기하지 않아도 사용자 전체의 refresh가 한 번에 막힌다.
 - 지금 기기의 sid는 access token payload에서 꺼낸다(`@SessionId()`). 세션을 못 찾으면(세션 도입 전 토큰 등) 새 세션을 만든다.
 
@@ -276,17 +294,17 @@ DELETE /auth/sessions/:sessionId   → 본인 세션만 폐기 (없거나 남의
                                      지금 기기를 지정하면 쿠키도 삭제
 ```
 
-- 기기 로그아웃은 refresh만 끊는다. 그 기기의 access는 최대 10분 유효하다. (stateless의 대가, 6장)
+- 기기 로그아웃은 refresh만 끊는다. 그 기기의 access는 최대 10분 유효하다. (`tokenVersion`은 회원 전체 단위라 기기 하나를 구분하지 못한다)
 
 ### 5.8 관리자가 끊는 경우
 
 | 동작 | 방법 | 결과 |
 |---|---|---|
-| 비밀번호 초기화 | `updatePassword` → `tokenVersion` +1 | 대상 회원의 모든 기기가 다음 재발급에서 401 (access는 최대 10분 유효) |
-| 회원 삭제 / 복구 | `tokenVersion` +1 | 삭제 후 재발급 401, 삭제 전 토큰이 복구 후 되살아나지 않음 |
-| 상태 변경(퇴사·비활성) | 재발급 때 `status` 확인 | access 만료까지(최대 10분) 사용 가능 → 재발급 403 |
-| 권한 변경(가입 승인 등) | 재발급 때 DB의 `role`로 새 access 발급 | 최대 10분 뒤 반영 (승인된 회원은 새로고침 시 앱 시작 재발급으로 바로 반영) |
-| 관리자 권한 회수·강등 | `tokenVersion` +1 (기능 추가는 위와 같이 재발급 때 반영) | 다음 재발급에서 401 → 다시 로그인 (access는 최대 10분 유효) |
+| 비밀번호 초기화 | `updatePassword` → `tokenVersion` +1 | 대상 회원의 모든 기기가 바로 401 |
+| 회원 삭제 / 복구 | `tokenVersion` +1 | 삭제 후 바로 401, 삭제 전 토큰이 복구 후 되살아나지 않음 |
+| 상태 변경(퇴사·비활성) | `tokenVersion` +1 | 바로 401, 재발급도 401. 다시 로그인하면 403(상태 안내) |
+| 권한이 늘어남(가입 승인 등) | 재발급 때 DB의 `role`로 새 access 발급 | 최대 10분 뒤 반영 (승인된 회원은 새로고침 시 앱 시작 재발급으로 바로 반영) |
+| 관리자 권한 회수·강등 | `tokenVersion` +1 (기능 추가는 위와 같이 재발급 때 반영) | 바로 401 → 다시 로그인 |
 
 ### 5.9 로그인 유지 (2026-11-18)
 
@@ -351,11 +369,9 @@ model AuthSession {
 | 수단 | 범위 | access 즉시 무효? | refresh 즉시 무효? | 쓰는 곳 |
 |---|---|---|---|---|
 | 세션 폐기 (`revokedAt`) | 기기 1개 | ❌ (최대 10분) | ✅ | 로그아웃, 기기 로그아웃, 재사용 감지 |
-| `tokenVersion` +1 | 사용자 전체 | ❌ (최대 10분) | ✅ | 전체 로그아웃, 비밀번호 변경·초기화, 삭제·복구 |
-| `status` 변경 | 사용자 전체 | ❌ (최대 10분) | ✅ (403) | 퇴사, 비활성 |
-| `role` 변경 | 사용자 전체 | ❌ (최대 10분, 옛 권한 유지) | 재발급 시 새 권한 | 가입 승인, 권한 변경 |
+| `tokenVersion` +1 | 사용자 전체 | ✅ (`REDIS_URL`이 있을 때) | ✅ | 전체 로그아웃, 비밀번호 변경·초기화, 삭제·복구·탈퇴, 퇴사·비활성, 관리자 권한 회수 |
+| 권한이 늘어남 | 사용자 전체 | - (최대 10분간 옛 권한) | 재발급 시 새 권한 | 가입 승인, 기능 추가 |
 
-> 모든 수단에서 access는 즉시 끊기지 않는다. access 검증에서 DB 조회를 뺀 대가이며(4.0), 최악의 경우 10분이다.
 | 쿠키 삭제만 | 이 브라우저 | ❌ | ❌ (복사본 생존) | 예전 구조 (지금은 세션 폐기와 함께) |
 
 ---
@@ -364,8 +380,10 @@ model AuthSession {
 
 | 한계 | 이유 / 대응 |
 |---|---|
-| 어떤 방법으로 끊어도 access는 최대 10분 유효 (세션 폐기·`tokenVersion`·퇴사·권한 변경) | access를 완전히 stateless로 둔 대가(4.0). 즉시 끊으려면 요청마다 회원·세션을 조회해야 해서 JWT 이점이 사라짐. 10분은 허용 범위로 판단 |
-| 퇴사 처리 후 최대 10분간 API 사용 가능 | 재발급에서 403으로 막힘. 더 짧게 하려면 access 만료를 줄임 |
+| 기기 하나만 로그아웃하면 그 기기의 access는 최대 10분 유효 | `tokenVersion`은 회원 단위. 필요하면 폐기한 `sid`를 Redis에 10분간 두는 방법이 있음 |
+| DB를 직접 바꾸는 스크립트(`seed.ts`, `seed-super-admin.ts`)는 최대 10분 늦게 반영 | Redis에 반영하지 않는다. 바로 막아야 하면 Redis의 `token-version:<회원 id>` 키를 지운다 |
+| 이미 연결된 채팅 소켓은 최대 10분 유지 | 연결할 때만 확인하고 토큰 만료 시각에 끊는다. 즉시 끊으려면 핵심이 등록 지점을 열고 채팅이 등록해야 함 |
+| 비밀번호 변경·전체 로그아웃 순간, 지금 기기의 다른 요청이 401을 받을 수 있음 | Redis 반영과 응답 도착 사이의 짧은 틈. 재발급도 옛 쿠키라 실패하면 다시 로그인해야 할 수 있음 |
 | 유예 1분 안에는 직전 토큰도 통과 | 여러 탭 사용성과 교환. 이후 옛 토큰 사용 시 감지됨 |
 | 재사용 감지 시 정상 사용자도 로그아웃 | 서버가 공격자를 구분할 수 없음. 재로그인으로 복구 |
 | 전체 로그아웃의 ①(ver+1)과 ②(세션 갱신)가 한 트랜잭션이 아님 | ② 실패 시 지금 기기도 로그아웃될 뿐 보안 문제는 없음. 서로 다른 서비스(Users/Auth)라 트랜잭션 전달을 하지 않음 |
@@ -393,13 +411,13 @@ model AuthSession {
 | 로그아웃 후 그 기기 refresh | 401 | ✅ |
 | 기기 목록 | 기기별 표시, current 표시 | ✅ |
 | 다른 기기 지정 로그아웃 / 없는 id | 그 기기 refresh 401 / 404 | ✅ |
-| 모든 기기 로그아웃 | 다른 기기 access·refresh 401, 지금 기기 새 토큰 200 | ✅ (회원 조회를 빼기 전 결과. 지금은 다른 기기 access가 만료까지 유효) |
-| 비밀번호 변경 | 다른 기기 401, 지금 기기 유지 | ✅ (위와 같음, 현재는 refresh만 즉시 401) |
+| 모든 기기 로그아웃 | 다른 기기 access·refresh 401, 지금 기기 새 토큰 200 | ✅ (지금 방식은 `test/token-version.e2e-spec.ts`로 확인) |
+| 비밀번호 변경 | 다른 기기 401, 지금 기기 유지 | ✅ (위와 같음) |
 | **access에서 회원 조회 제거 후** (같은 날) | | |
 | access payload에 `role` 포함 | `"role":"USER"` | ✅ |
 | `GET /users/me` (서비스에서 조회) | 이름·권한·상태 응답 | ✅ |
 | USER 토큰으로 관리자 API | 403 (payload role로 판단) | ✅ |
-| 퇴사(RESIGNED) 처리 후 기존 access | 200 (만료까지 유효) | ✅ |
+| 퇴사(RESIGNED) 처리 후 기존 access | 200 (만료까지 유효) | ✅ (당시 방식. 2026-12-22부터 바로 401) |
 | 퇴사 처리 후 재발급 | 403 | ✅ |
 | 상태 복구 후 재발급 | 201 | ✅ |
 | **로그인 유지** (2026-11-18, `test/auth-remember-me.e2e-spec.ts`) | | |
@@ -418,15 +436,15 @@ model AuthSession {
 2. `alg: none` 공격은 무엇이고, 이 프로젝트는 어떻게 막는가?
 3. access와 refresh를 같은 키로 서명하는데 어떻게 구분하나? 구분하지 않으면 생기는 공격은?
 4. access token을 메모리에, refresh token을 HttpOnly 쿠키에 두는 이유는?
-5. JWT는 stateless인데 왜 세션 테이블을 만들었나? 왜 access는 그대로 stateless인가?
+5. JWT는 stateless인데 왜 세션 테이블을 만들었나? access는 왜 세션 테이블 대신 `tokenVersion`만 보나?
 6. refresh token rotation과 재사용 감지는 어떻게 동작하나? 왜 "옛 토큰이 다시 온다"가 탈취 신호인가?
 7. 여러 탭에서 동시에 재발급하면 어떤 문제가 생기고, 어떻게 해결했나? 그 해결의 대가는?
 8. 동시에 두 재발급 요청이 같은 jti로 들어오면? (`updateMany` WHERE + count)
 9. 로그아웃하면 토큰은 어떻게 되나? access와 refresh 각각.
 10. "이 기기만 로그아웃"과 "모든 기기 로그아웃"을 다른 수단으로 구현한 이유는?
-11. 비밀번호를 바꾸면 다른 기기는 어떻게 끊기나? 바꾼 본인은 왜 로그인이 유지되나? 다른 기기의 access는 언제까지 쓸 수 있나?
-12. 퇴사 처리된 사용자의 토큰은? (access는 최대 10분, 재발급에서 403)
-16. 토큰에 `role`을 넣고 access 검증에서 DB 조회를 뺀 이유와 대가는? (4.0)
+11. 비밀번호를 바꾸면 다른 기기는 어떻게 끊기나? 바꾼 본인은 왜 로그인이 유지되나? 다른 기기의 access는 어떻게 바로 막히나?
+12. 퇴사 처리된 사용자의 토큰은? (`tokenVersion` +1로 바로 401)
+16. access 검증이 세 번 바뀐 이유는? Redis가 꺼지면, 또는 DB보다 앞선 값이면 어떻게 되나? (4.0)
 13. `JWT_SECRET`이 짧으면 무슨 일이 생기나?
 14. 세션 테이블이 계속 쌓이지 않게 어떻게 정리하나?
 15. 서버를 여러 대로 늘리면 이 구조는 그대로 동작하나?

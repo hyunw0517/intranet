@@ -7,7 +7,7 @@ export interface JwtPayload {
   sub: number;      // 회원 id
   empNo: string;    // 사번
   type: TokenType;
-  ver: number;      // 발급 당시 tokenVersion (재발급 때 DB 값과 비교)
+  ver: number;      // 발급 당시 tokenVersion (지금 값과 다르면 무효)
   role?: UserRole;  // access만. RolesGuard가 이 값으로 판단한다
   perms?: AdminPermission[]; // access만, ADMIN만 값이 있음
   sid?: string;     // AuthSession.id

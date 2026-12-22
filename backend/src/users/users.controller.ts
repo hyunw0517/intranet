@@ -175,7 +175,7 @@ export class UsersController {
   //* (관리자) 회원 상태 변경 -> 다수
   @Patch('/bulk/status')
   @RequireAdmin(AdminPermission.USERS)
-  @ApiOperation({ summary: '(관리자) 상태 변경 (여러 명)', description: '재직·비활성·퇴사. 한 명이라도 처리할 수 없으면 전체 실패(트랜잭션). 관리자 계정은 슈퍼관리자만 바꿀 수 있다. 응답 본문은 true.' })
+  @ApiOperation({ summary: '(관리자) 상태 변경 (여러 명)', description: '재직·비활성·퇴사. 비활성·퇴사면 대상 회원의 토큰이 무효가 된다(tokenVersion 증가). 한 명이라도 처리할 수 없으면 전체 실패(트랜잭션). 관리자 계정은 슈퍼관리자만 바꿀 수 있다. 응답 본문은 true.' })
   @ApiBadRequestResponse({ description: '본인 포함, 존재하지 않는 회원 포함, 마지막 슈퍼관리자 정지, 동시 변경으로 대상이 바뀜' })
   @ApiForbiddenResponse({ description: '권한 없음, 또는 관리자 계정인데 슈퍼관리자가 아님' })
   patchBulkUsersStatus(

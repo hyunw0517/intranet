@@ -1,7 +1,7 @@
 # Intranet Portfolio Project Context
 
 > 상위 설계 문서 (Source of Truth) · Claude Code, Codex 등 모든 코딩 에이전트가 공통으로 읽는다.
-> 버전: v1.111 · 최종 갱신: 2026-12-22
+> 버전: v1.112 · 최종 갱신: 2026-12-22
 > 기능·구조가 바뀌면 이 문서(또는 해당 `docs/design/` 문서)를 먼저 갱신하고 [docs/design/changelog.md](docs/design/changelog.md)에 기록한다.
 > **이 파일은 30KB 이하로 유지한다**(Codex 기본 읽기 한도 32KiB). 기능 상세는 [docs/design/features.md](docs/design/features.md)에 쓰고 여기에는 요약만 둔다. [R-DOC-01]
 > 규칙 앞의 `[R-XXX-00]` 태그는 규칙 대장 [harness/rules.json](harness/rules.json)과 짝이다. 무엇이 강제하는지는 [docs/harness.md](docs/harness.md). [R-DOC-03]
@@ -128,8 +128,8 @@ intranet_user
 - 관리자의 권한·상태 변경과 삭제는 단건·일괄이 같은 서비스(`ids` 배열)를 쓰고, 한 명이라도 처리할 수 없으면 전체 실패(트랜잭션).
 ## 5.2 인증 (상세: features.md 5.2, [docs/backend/jwt-auth.md](docs/backend/jwt-auth.md))
 
-- Access Token(10분)은 `Authorization: Bearer`, **stateless**: `AccessTokenGuard`는 payload만 검증하고 DB를 보지 않는다. `req.user`는 payload(`id`·`empNo`·`role`·`tokenVersion`).
-- Refresh Token은 HttpOnly 쿠키(`Path=/api/auth`), **stateful**: 로그인마다 `AuthSession` 행, 재발급마다 rotation, 재사용 감지(유예 1분). 회원 조회(`tokenVersion`·상태)는 재발급에서만 한다.
+- Access Token(10분)은 `Authorization: Bearer`. `AccessTokenGuard`는 payload를 검증하고 `tokenVersion`을 Redis와 비교해 바로 차단한다(다르거나 Redis 장애면 DB 확인, `REDIS_URL`이 없으면 생략). `req.user`는 payload(`id`·`empNo`·`role`·`tokenVersion`).
+- Refresh Token은 HttpOnly 쿠키(`Path=/api/auth`), **stateful**: 로그인마다 `AuthSession` 행, 재발급마다 rotation, 재사용 감지(유예 1분). 회원 상태는 재발급에서 확인한다. `tokenVersion`을 올리면 커밋 후 `TokenVersionsService.sync`를 부른다.
 - 로그인 유지(기본 해제): 체크하지 않으면 refresh 쿠키를 세션 쿠키로 발급한다. 선택은 `AuthSession.rememberMe`에 저장해 쿠키를 다시 발급할 때도 유지한다.
 - [R-AUTH-01] **새 API는 반드시 `@Roles(UserRole.USER)` 이상(관리자 API는 기능별 `@RequireAdmin`, features.md 5.1)을 붙인다**(애드온 포함). `RolesGuard`는 `@Roles`가 없으면 통과시킨다. `@Roles` 없이 두는 것은 본인 계정용(마이페이지·비밀번호 변경·기기 세션·내 소속)뿐이고, 로그인 없이 쓰는 API는 `@IsPublic()`. 본인 계정용 목록은 `harness/harness.config.json`의 `routeGuards.allowlist`(이유 포함)이고, 누락은 검사가 잡는다.
 - 로그인 실패는 계정 기준 단계 잠금(5회마다 10분 → 30분 → 1시간, `LoginHistory`, 성공·관리자 해제 시 초기화) + 로그인·가입 IP 요청 수 제한(`@nestjs/throttler`, 카운터는 `REDIS_URL`이 있으면 Redis·없으면 메모리). 실패 메시지는 원인을 구분하지 않는다.

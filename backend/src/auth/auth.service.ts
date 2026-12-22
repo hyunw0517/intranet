@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UsersService } from 'src/users/users.service';
+import { TokenVersionsService } from 'src/users/token-versions.service';
 import * as bcrypt from 'bcrypt';
 import { randomInt, randomUUID } from 'crypto';
 import { RegisterConsentDto, RegisterUserDto } from './dto/register-user.dto';
@@ -37,6 +38,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly usersService: UsersService,
+    private readonly tokenVersions: TokenVersionsService,
     private readonly authSessionsService: AuthSessionsService,
     auditService: AuditService,
     private readonly loginHistoryService: LoginHistoryService,
@@ -115,7 +117,7 @@ export class AuthService {
       }
     }
 
-  //* Access Token 생성 (stateless)
+  //* Access Token 생성
   // role·perms는 RolesGuard가 쓴다. 권한이 바뀌면 다음 재발급부터 반영된다.
   // sid는 기기 목록의 "지금 기기" 표시와 현재 기기 유지에 쓴다.
   private signAccessToken( user: TokenUser, sessionId: string ){
@@ -123,7 +125,7 @@ export class AuthService {
         empNo: user.empNo,
         sub: user.id,
         type: 'access',
-        ver: user.tokenVersion, // access 검증에서는 비교하지 않는다
+        ver: user.tokenVersion, // AccessTokenGuard가 지금 버전과 비교한다 (REDIS_URL이 있을 때)
         role: user.role,
         perms: user.adminPermissions, // ADMIN이 아니면 빈 배열
         sid: sessionId,
@@ -234,20 +236,25 @@ export class AuthService {
   }
 
   //* 모든 기기에서 로그아웃 - 지금 기기만 유지
-  // tokenVersion을 올려 다른 기기의 재발급을 막고, 지금 세션은 새 버전으로 갱신해 새 토큰을 준다.
+  // tokenVersion을 올려 다른 기기의 토큰을 막고, 지금 세션은 새 버전으로 갱신해 새 토큰을 준다.
   async logoutAllDevices( user: Pick<Users, 'id'>, currentSessionId?: string, userAgent?: string ){
     const updatedUser = await this.usersService.increaseTokenVersion(user.id);
 
-    const session = await this.authSessionsService.renewSession(currentSessionId, updatedUser, userAgent);
+    // 응답 직전에 막아야 지금 기기의 다른 요청이 옛 토큰으로 401을 받는 틈이 짧다. 중간에 실패해도 옛 토큰은 막는다.
+    try{
+      const session = await this.authSessionsService.renewSession(currentSessionId, updatedUser, userAgent);
 
-    await this.audit.log({
-      targetId: user.id,
-      actionType: AuditActionType.LOGOUT,
-      content: `모든 기기에서 로그아웃 (현재 기기 유지): ${updatedUser.empNo}`,
-      detail: { allDevices: true, keptSessionId: session.id },
-    });
+      await this.audit.log({
+        targetId: user.id,
+        actionType: AuditActionType.LOGOUT,
+        content: `모든 기기에서 로그아웃 (현재 기기 유지): ${updatedUser.empNo}`,
+        detail: { allDevices: true, keptSessionId: session.id },
+      });
 
-    return this.issueTokens(updatedUser, session);
+      return this.issueTokens(updatedUser, session);
+    }finally{
+      await this.tokenVersions.sync([ user.id ]);
+    }
   }
 
   //* 로그인된 기기 목록
@@ -450,15 +457,20 @@ export class AuthService {
 
     const updatedUser = await this.usersService.updatePassword(user.id, newHash);
 
-    const session = await this.authSessionsService.renewSession(currentSessionId, updatedUser, userAgent);
+    // finally에서 sync하는 이유는 logoutAllDevices와 같다
+    try{
+      const session = await this.authSessionsService.renewSession(currentSessionId, updatedUser, userAgent);
 
-    await this.audit.log({
-      targetId: user.id,
-      actionType: AuditActionType.PASSWORD_CHANGE,
-      content: `비밀번호 변경: ${updatedUser.empNo}`,
-    });
+      await this.audit.log({
+        targetId: user.id,
+        actionType: AuditActionType.PASSWORD_CHANGE,
+        content: `비밀번호 변경: ${updatedUser.empNo}`,
+      });
 
-    return this.issueTokens(updatedUser, session);
+      return this.issueTokens(updatedUser, session);
+    }finally{
+      await this.tokenVersions.sync([ user.id ]);
+    }
   }
 
   //* (관리자) 비밀번호 초기화
@@ -477,6 +489,7 @@ export class AuthService {
     const newHash = await this.hashPassword(temporaryPassword);
 
     await this.usersService.updatePassword(userId, newHash);
+    await this.tokenVersions.sync([ userId ]);
 
     // 잠긴 회원이 임시 비밀번호로 바로 로그인할 수 있게 잠금도 푼다
     const unlocked = await this.loginHistoryService.reset(targetUser.empNo);

@@ -15,6 +15,7 @@ import { PaginatePage } from 'src/common/util/pagination.util';
 import { SortOrder } from 'src/common/dto/base-pagination.dto';
 import { AuditService, TargetAudit } from 'src/common/audit.service';
 import { batchChanges, diffChanges } from 'src/common/util/audit-detail.util';
+import { TokenVersionsService } from './token-versions.service';
 import { UserNotifier } from './user-notifier';
 import { isAdminRole } from 'src/auth/util/admin-permission.util';
 import { FilesService } from 'src/common/files.service';
@@ -37,6 +38,7 @@ export class UsersService {
     auditService: AuditService,
     private readonly userNotifier: UserNotifier,
     private readonly filesService: FilesService,
+    private readonly tokenVersions: TokenVersionsService,
   ){
     this.audit = auditService.target( AuditTargetType.USER );
   }
@@ -359,7 +361,7 @@ export class UsersService {
   //* (관리자) 가입 승인 및 권한 변경
   // GUEST에서 바꾸는 것이 가입 승인이고, 승인하려면 입사일이 있어야 한다.
   // ADMIN은 USER로만 바꿀 수 있다. 관리자 지정과 관리자 기능 지정은 슈퍼관리자만 한다.
-  // 관리자 권한이 줄면 tokenVersion을 올려 재발급을 막는다. 이미 받은 access token은 만료(최대 10분)까지 쓸 수 있다.
+  // 관리자 권한이 줄면 tokenVersion을 올려 이미 받은 토큰을 막는다. 권한이 늘면 다음 재발급 때 반영된다.
   async updateUserRole(
     user: ActorUser,
     userIds: number[],
@@ -439,6 +441,8 @@ export class UsersService {
 
     });
 
+    await this.tokenVersions.sync( revokedIds );
+
     // 커밋 후 가입 승인 알림 (실패해도 권한 변경은 성공)
     await this.userNotifier.signupApproved( approvedUsers.map( (u) => u.id ) );
 
@@ -446,6 +450,7 @@ export class UsersService {
   }
 
   //* (관리자) 회원 상태 변경
+  // 퇴사·비활성이면 tokenVersion을 올려 이미 받은 토큰을 막는다.
   async updateUserStatus(
     user: ActorUser,
     userIds: number[],
@@ -466,6 +471,7 @@ export class UsersService {
         },
         data: {
           status: body.status,
+          tokenVersion: ( body.status !== UserStatus.ACTIVE ) ? { increment: 1 } : undefined,
         }
       });
 
@@ -480,6 +486,8 @@ export class UsersService {
         changes: batchChanges( targetUsers, 'status', body.status ),
       }, tx);
     });
+
+    await this.tokenVersions.sync( ids );
 
     return true;
   }
@@ -518,6 +526,8 @@ export class UsersService {
         content: `(관리자) 회원 삭제: ${ targetUsers.map(userLabel).join(', ') }`,
       }, tx);
     });
+
+    await this.tokenVersions.sync( ids );
 
     return true;
   }
@@ -617,6 +627,8 @@ export class UsersService {
 
       await this.audit.log({ targetId: userId, actionType: AuditActionType.RESTORE, content: `회원 복구: ${ userLabel(deletedUser) }` }, tx);
     });
+
+    await this.tokenVersions.sync( [ userId ] );
 
     return this.getUserDetail(userId);
   }
@@ -859,7 +871,7 @@ export class UsersService {
   }
 
   //* 비밀번호 변경 (해시는 AuthService에서 만든다)
-  // tokenVersion을 올려 기존 토큰을 무효화한다.
+  // tokenVersion을 올려 기존 토큰을 무효화한다. 호출한 쪽이 이어서 tokenVersions.sync를 불러야 access도 바로 막힌다.
   async updatePassword(id: number, hash: string){
     return await this.prisma.users.update({
       where: {
@@ -881,7 +893,7 @@ export class UsersService {
   }
 
   //* 모든 기기 로그아웃 (tokenVersion 증가)
-  // 지금 기기에는 새 토큰을 주기 위해 바뀐 값을 돌려준다.
+  // 지금 기기에는 새 토큰을 주기 위해 바뀐 값을 돌려준다. tokenVersions.sync는 updatePassword와 같이 호출한 쪽이 한다.
   async increaseTokenVersion(id: number) {
     return await this.prisma.users.update({
       where: {
@@ -975,11 +987,14 @@ export class UsersService {
           deleted: true,
           deletedAt: new Date(),
           deletedId: user.id,
+          tokenVersion: { increment: 1 },
         },
       });
 
       await this.audit.deleted( tx, user.id, `회원 탈퇴: ${ userLabel(deletedUser) }` );
     });
+
+    await this.tokenVersions.sync( [ user.id ] );
 
     return true;
   }

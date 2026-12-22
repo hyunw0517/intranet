@@ -1,6 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
 import { AuthService } from "../auth.service";
 import { UsersService } from "src/users/users.service";
+import { TokenVersionsService } from "src/users/token-versions.service";
 import { Reflector } from "@nestjs/core";
 import { IS_PUBLIC_KEY } from "src/common/decorator/is-public.decorator";
 import { TokenUserPayload } from "../types/jwt-payload.type";
@@ -9,11 +10,12 @@ import { AuthRequest } from "../types/auth-request.type";
 /**
  * *[토큰 검증]
  *
- * 1) access token (전역 AccessTokenGuard): 서명·만료·type만 보고 payload로 req.user를 채운다. DB 조회 없음.
- *    그래서 권한 변경·퇴사·비밀번호 변경은 access 만료(최대 10분)까지 반영되지 않는다.
+ * 1) access token (전역 AccessTokenGuard): 서명·만료·type과 tokenVersion을 보고 payload로 req.user를 채운다.
+ *    tokenVersion은 Redis에서 읽어 평소에는 DB를 조회하지 않는다(TokenVersionsService).
+ *    권한이 늘어난 것은 tokenVersion을 올리지 않아 다음 재발급(최대 10분)부터 반영된다.
  *
  * 2) refresh token (RefreshTokenGuard): 회원을 조회해 tokenVersion과 상태까지 본다.
- *    위 변경은 늦어도 다음 재발급에서 막히고, 새 access에는 최신 권한이 들어간다.
+ *    새 access에는 최신 권한이 들어간다.
  */
 @Injectable()
 export class BearerTokenGuard implements CanActivate {
@@ -22,9 +24,10 @@ export class BearerTokenGuard implements CanActivate {
         private readonly authService: AuthService,
         private readonly usersService: UsersService,
         private readonly reflector: Reflector,
+        private readonly tokenVersions: TokenVersionsService,
     ){}
 
-    canActivate(context: ExecutionContext): boolean | Promise<boolean> {
+    async canActivate(context: ExecutionContext): Promise<boolean> {
 
         const isPublic = this.reflector.getAllAndOverride<boolean | undefined>(
             IS_PUBLIC_KEY,
@@ -46,7 +49,7 @@ export class BearerTokenGuard implements CanActivate {
             if( rawToken ){
                 try{
                     const token = this.authService.extractTokenFromHeader(rawToken, true);
-                    this.authenticateAccess(req, token);
+                    await this.authenticateAccess(req, token);
                 }catch{
                     // 비로그인으로 취급 - 검증 도중 채워진 값은 지운다.
                     req.user = undefined;
@@ -67,13 +70,13 @@ export class BearerTokenGuard implements CanActivate {
 
         const token = this.authService.extractTokenFromHeader(rawToken, true);
 
-        this.authenticateAccess(req, token);
+        await this.authenticateAccess(req, token);
 
         return true;
     }
 
-    //* access token 검증 -> payload로 req.user 채우기 (DB 조회 없음)
-    protected authenticateAccess(req: AuthRequest, token: string): void {
+    //* access token 검증 -> payload로 req.user 채우기
+    protected async authenticateAccess(req: AuthRequest, token: string): Promise<void> {
         const result = this.authService.verifyToken(token);
 
         if( result.type !== 'access' ){
@@ -83,6 +86,11 @@ export class BearerTokenGuard implements CanActivate {
         // role이 없으면 이전 방식 토큰이라 401로 재발급시킨다
         if( !result.empNo || !result.role ){
             throw new UnauthorizedException('잘못된 토큰입니다.');
+        }
+
+        // 401이면 프론트가 재발급을 시도하고, 재발급도 막히면 로그인 화면으로 간다
+        if( !await this.tokenVersions.isCurrent(result.sub, result.ver) ){
+            throw new UnauthorizedException('만료된 로그인 정보입니다. 다시 로그인해 주세요.');
         }
 
         const user: TokenUserPayload = {

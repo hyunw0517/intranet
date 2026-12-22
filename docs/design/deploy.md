@@ -47,7 +47,7 @@ EC2
 
 ### Redis (`intranet-redis`, 2026-12-22 사용자 결정)
 
-- 쓰는 곳: 로그인·가입 요청 수 제한 카운터([features.md](features.md) 5.2). 원본 데이터는 두지 않는다(DB는 PostgreSQL 그대로).
+- 쓰는 곳: 로그인·가입 요청 수 제한 카운터, 회원별 `tokenVersion`(access 즉시 차단)([features.md](features.md) 5.2). 원본 데이터는 두지 않는다(DB는 PostgreSQL 그대로).
 - 같은 EC2의 컨테이너라 추가 요금이 없다. 관리형(ElastiCache)은 서버 1대 규모에 비해 비용이 커서 쓰지 않는다.
 - 사라져도 되는 데이터만 있어 디스크 저장을 끄고 볼륨도 두지 않는다. 메모리 상한 64MB(컨테이너 128MB), 넘으면 오래 안 쓴 키부터 지운다.
 - 포트를 열지 않아 compose 네트워크 안에서만 접속한다. 접속 주소는 비밀값이 없어 compose의 `environment`(`REDIS_URL`)에 둔다.

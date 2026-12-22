@@ -61,7 +61,7 @@ ADMIN이 쓸 수 있는 관리자 기능을 슈퍼관리자가 회원별로 지�
 
 - **저장**: `Users.adminPermissions AdminPermission[]`(기본 빈 배열). ADMIN만 값이 있고, 다른 권한으로 바뀌면 비운다. 애드온 기능 값(시설·예약·결재라인·연차)도 핵심 enum에 둔다(10.1 허용한 타협).
 - **판단 위치**: 권한은 access token payload(`perms`)에 넣는다. `RolesGuard`가 `@RequireAdmin(AdminPermission.X)`를 보고 판단한다(DB 조회 없음). 여러 관리자 화면이 같이 쓰는 조회(부서·직급·직책 목록, 시설 분류·시설 목록)는 `@RequireAdmin()`으로 ADMIN이면 기능과 관계없이 허용한다. 서비스 안의 판단은 `hasAdminPermission(user, X)`(`src/auth/util/admin-permission.util.ts`).
-- **반영 시점**: 기능 추가는 다음 재발급(최대 10분) 때 반영된다. 회수·강등(ADMIN → USER, SUPER_ADMIN → 아래, 기능 해제)은 `tokenVersion`을 올려 재발급을 막는다. 그래서 그 회원은 다시 로그인해야 한다. access token은 stateless라 남은 유효시간(최대 10분)은 막지 못한다.
+- **반영 시점**: 기능 추가는 다음 재발급(최대 10분) 때 반영된다. 회수·강등(ADMIN → USER, SUPER_ADMIN → 아래, 기능 해제)은 `tokenVersion`을 올려 재발급을 막는다. 이미 받은 access token도 바로 막혀 그 회원은 다시 로그인해야 한다(5.2 "access 즉시 차단").
 - **지정 화면**: 회원 목록 ⋯ 메뉴의 계정 섹션. 권한을 ADMIN으로 고르면 기능 체크박스가 나오고 함께 저장한다(슈퍼관리자에게만 보인다). 일괄 변경으로 ADMIN이 된 회원은 기능 없이 시작한다.
 - **슈퍼관리자만 할 수 있는 일**
   - ADMIN·SUPER_ADMIN으로 바꾸기, 관리자 기능 지정. 회원 관리 기능을 가진 ADMIN은 GUEST·USER를 USER로만 바꾼다(가입 승인).
@@ -88,7 +88,7 @@ NestJS의 Guard / Decorator 기반 인증 및 권한 관리를 활용한다.
 
 | 토큰 | 유효시간 | 발급 | 전달 | 검증 |
 |---|---|---|---|---|
-| Access Token | 10분 | 응답 본문 | `Authorization: Bearer` 헤더 (프론트는 메모리에만 보관) | `AccessTokenGuard` (전역, **payload만 검증 - DB 조회 없음**) |
+| Access Token | 10분 | 응답 본문 | `Authorization: Bearer` 헤더 (프론트는 메모리에만 보관) | `AccessTokenGuard` (전역, payload 검증 + **`tokenVersion`을 Redis와 비교**, 평소 DB 조회 없음) |
 | Refresh Token | 1일 (재발급마다 교체·연장, 로그인 후 최대 7일) | NestJS가 HttpOnly 쿠키로 직접 `Set-Cookie` | 쿠키 (`Path=/api/auth`, 브라우저가 자동 전송) | `RefreshTokenGuard` (쿠키에서 꺼냄) + `AuthSessionsService` (세션 확인·교체) |
 
 - 로그인은 `Authorization: Basic` (사번:비밀번호)으로 받는다.
@@ -107,16 +107,22 @@ NestJS의 Guard / Decorator 기반 인증 및 권한 관리를 활용한다.
   - 선택은 `AuthSession.rememberMe`에 저장해 재발급·비밀번호 변경·모든 기기 로그아웃에서도 유지한다. 서버 쪽 만료(유휴 1일, 절대 7일)는 체크 여부와 무관하게 같다
   - 회원가입 직후 자동 로그인은 유지로 처리한다. `POST /auth/login/emp` 본문에 `rememberMe`가 없어도 유지로 처리한다
   - 한계: 브라우저의 이전 세션 복원·백그라운드 실행을 켜면 세션 쿠키가 남을 수 있다
-- **access는 stateless, refresh는 stateful**: 로그인 1번마다 `AuthSession` 행(기기별 세션)을 만들고, refresh token payload에 `sid`(세션 id)·`jti`(토큰 id)를 넣는다.
-  - **access 검증은 회원·세션 DB를 보지 않는다.** payload에 `role`을 넣고 `req.user`는 payload(`id`·`empNo`·`role`·`tokenVersion`)로 채운다. 회원 정보가 필요하면 서비스가 조회한다(`GET /users/me` → `getMyInfo`).
-  - 회원 조회(`tokenVersion` 비교·상태 확인)는 **재발급(`RefreshTokenGuard`)에서만** 한다. 그래서 권한 변경·퇴사·비활성·비밀번호 변경·모든 기기 로그아웃은 access 만료까지 **최대 10분 늦게** 반영된다(사용자 결정: 허용).
+- **refresh는 stateful**: 로그인 1번마다 `AuthSession` 행(기기별 세션)을 만들고, refresh token payload에 `sid`(세션 id)·`jti`(토큰 id)를 넣는다.
+  - **access 검증은 평소 회원·세션 DB를 보지 않는다.** payload에 `role`을 넣고 `req.user`는 payload(`id`·`empNo`·`role`·`tokenVersion`)로 채운다. 회원 정보가 필요하면 서비스가 조회한다(`GET /users/me` → `getMyInfo`).
+  - **access 즉시 차단 (2026-12-22 사용자 결정, 이슈 #64. 그 전에는 최대 10분 지연을 허용)**: 회원별 `tokenVersion`을 Redis에 두고 `AccessTokenGuard`가 토큰의 `ver`와 비교한다(`TokenVersionsService`)
+    - 대상: 비밀번호 변경·초기화, 모든 기기 로그아웃, 퇴사·비활성, 회원 삭제·복구·탈퇴, 관리자 권한 회수. 모두 `tokenVersion`을 올리고 커밋 후 Redis에 반영한다
+    - 같으면 통과, 없거나 다르면 DB로 확인하고 Redis를 채운다. DB가 원본이라 데모 초기화로 DB 값이 되돌아가도 정상 사용자는 막히지 않는다
+    - Redis에는 더 큰 값만 쓴다(늦게 끝난 조회가 옛 값으로 덮지 않게). 유효시간 10분
+    - Redis 장애: DB로 확인해 차단을 유지한다. 단 바뀐 값을 Redis에 쓰지 못했는데 옛 값이 남아 있으면 최대 10분 늦을 수 있다
+    - `REDIS_URL`이 없으면 비교하지 않고 다음 재발급에서 반영된다(최대 10분)
+    - **즉시 반영되지 않는 것**: 기기 하나만 로그아웃(그 기기의 access는 최대 10분), 권한이 늘어난 경우(다음 재발급), 이미 연결된 채팅 소켓(8.4, 토큰 만료 때 끊김)
   - **rotation**: 재발급(`/token/access`)할 때마다 refresh token도 새 `jti`로 교체한다.
   - **재사용 감지**: 이미 교체된 `jti`가 다시 들어오면 탈취로 보고 그 세션을 폐기한다. 단 교체 후 1분 안의 직전 `jti`는 다른 탭의 동시 요청으로 보고 허용한다(유예 시간).
   - 만료: 유휴 1일(마지막 재발급 기준), 절대 7일(로그인 기준). 끝난 세션은 로그인할 때 그 사용자 것만 지운다.
 - 로그아웃(`POST /auth/logout`)은 refresh 쿠키를 삭제하고 **이 기기의 세션만** 폐기한다. 쿠키가 없거나 무효여도 로그아웃은 성공한다.
-- 모든 기기 로그아웃(`POST /auth/logout/all`)과 비밀번호 변경은 `tokenVersion`을 올려 다른 기기의 refresh를 즉시 막고(access는 만료까지 유효), **지금 기기의 세션만** 새 버전으로 갱신해 새 토큰을 준다. 기기 목록 `GET /auth/sessions`, 기기별 로그아웃 `DELETE /auth/sessions/:sessionId`.
+- 모든 기기 로그아웃(`POST /auth/logout/all`)과 비밀번호 변경은 `tokenVersion`을 올려 다른 기기의 access·refresh를 즉시 막고, **지금 기기의 세션만** 새 버전으로 갱신해 새 토큰을 준다. 기기 목록 `GET /auth/sessions`, 기기별 로그아웃 `DELETE /auth/sessions/:sessionId`.
 - 시간 값은 `auth/const/token-const.ts`, 상세 구조는 [docs/backend/jwt-auth.md](../backend/jwt-auth.md) 참고.
-- 비밀번호 변경 시 `tokenVersion`을 올려 기존 토큰의 재발급을 막고, 상태(퇴사·비활성)는 재발급 때 확인한다(403).
+- 비밀번호 변경 시 `tokenVersion`을 올려 기존 토큰을 막는다. 퇴사·비활성도 `tokenVersion`을 올리고, 재발급·로그인에서 상태를 한 번 더 확인한다.
 - **GUEST(승인 전) 차단은 API마다 `@Roles`로 명시한다** (2026-11-07 사용자 결정, A안). `RolesGuard`는 `@Roles`가 없으면 통과시키므로, **새 API는 반드시 `@Roles(UserRole.USER)` 이상을 붙인다**(애드온 포함). `@Roles` 없이 두는 것은 본인 계정용(마이페이지·비밀번호 변경·기기 세션·내 소속)뿐이고, 로그인 없이 쓰는 API는 `@IsPublic()`. 기본값을 USER 이상으로 바꾸는 방식(B안)은 현재 빠진 API가 없어 채택하지 않음.
 - 프론트 연동 상세는 [docs/frontend/fe-01-auth.md](../frontend/fe-01-auth.md) 참고.
 
@@ -449,7 +455,7 @@ chats/
 - handshake `auth.token`에 access token을 넣는다. 검증: 서명·만료·`type=access` + DB에서 `tokenVersion` 일치·status `ACTIVE`·삭제 안 됨·role USER 이상. 실패하면 연결을 거부한다(`connect_error`).
 - 연결되면 `user:{id}` room에 넣는다.
 - **access token의 `exp` 시각에 서버가 연결을 끊는다.** 클라이언트는 `auth`를 함수로 넘겨 재연결 때 최신 토큰을 쓰고, 다시 연결되면 열린 방의 메시지를 REST로 다시 받는다.
-  - 그래서 소켓도 REST처럼 권한 변경·퇴사·로그아웃이 최대 10분 안에 반영된다. 핵심(auth·users)이 채팅을 호출하지 않아도 된다(R-ARCH-01).
+  - 그래서 소켓은 권한 변경·퇴사·로그아웃이 최대 10분 안에 반영된다(REST는 바로 막힌다). 핵심(auth·users)이 채팅을 호출하지 않아도 된다(R-ARCH-01).
 
 서버 → 클라이언트 이벤트:
 

@@ -1,6 +1,6 @@
 //* 토큰·세션 시간 (단위: 초, docs/backend/jwt-auth.md와 맞춘다)
 
-// Access Token 유효시간 - DB를 보지 않고 검증하므로 짧게 둔다
+// Access Token 유효시간 - 기기 하나만 로그아웃하면 access는 만료까지 남으므로 짧게 둔다
 export const ACCESS_TOKEN_EXPIRES_IN = 60 * 10; // 10분
 
 // Refresh Token 유효시간 (유휴 만료) - 이 시간 동안 재발급이 없으면 로그인이 풀린다

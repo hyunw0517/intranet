@@ -47,7 +47,7 @@ export class ChatsGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
     }
 
     //* ② user room에 넣기 + ③ 만료 타이머
-    // 만료 시각에 끊어서 권한 변경·퇴사·로그아웃이 REST와 같이 최대 10분 안에 반영된다.
+    // 만료 시각에 끊어서 권한 변경·퇴사·로그아웃이 최대 10분 안에 반영된다. (REST는 tokenVersion 비교로 바로 막힌다)
     // 그래서 핵심 모듈이 채팅 소켓을 끊으러 부를 필요가 없다.
     // 클라이언트는 이유가 io server disconnect면 최신 토큰으로 다시 연결한다.
     async handleConnection( socket: ChatSocket ){

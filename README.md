@@ -141,7 +141,7 @@ PHP로 약 5년 동안 시스템을 개발·유지보수하며 자주 부딪혔�
 
 ### 4. JWT 인증과 기기별 세션
 
-- Access Token은 stateless(가드가 DB를 조회하지 않음), Refresh Token은 기기별 세션 + rotation + 재사용 감지
+- Access Token은 서명과 토큰 버전(Redis)만 확인해 평소 DB를 조회하지 않고, 퇴사·권한 회수·비밀번호 변경은 바로 차단, Refresh Token은 기기별 세션 + rotation + 재사용 감지
 - 기기 하나 로그아웃과 모든 기기 로그아웃의 처리 수단을 나눔
 
 ### 5. 채팅: 보내기는 REST, 소켓은 받기만

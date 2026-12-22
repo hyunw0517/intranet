@@ -95,6 +95,11 @@ function SidebarProvider({
   // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      // 에디터에서는 Ctrl+B가 굵게 단축키라 사이드바를 토글하지 않는다.
+      if (event.target instanceof HTMLElement && event.target.isContentEditable) {
+        return
+      }
+
       if (
         event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
         (event.metaKey || event.ctrlKey)

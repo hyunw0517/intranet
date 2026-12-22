@@ -271,7 +271,7 @@ crontab -e                                       # 아래 한 줄 추가 (매일
 ### 로그·메모리
 
 - 컨테이너 로그는 서비스마다 10MB × 3개까지만 남는다(compose `x-logging`).
-- 메모리 제한(`mem_limit`): DB·백엔드 1GB, 프론트 512MB, nginx 128MB. 넘으면 그 컨테이너만 종료되고 `restart: unless-stopped`로 다시 뜬다. `docker stats`의 LIMIT 열로 확인한다.
+- 메모리 제한(`mem_limit`): DB·백엔드 1GB, 프론트 512MB, nginx·Redis 128MB. 넘으면 그 컨테이너만 종료되고 `restart: unless-stopped`로 다시 뜬다. `docker stats`의 LIMIT 열로 확인한다.
 
 ### 다시 띄우기·재부팅
 

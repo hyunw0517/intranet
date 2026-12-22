@@ -43,7 +43,16 @@ EC2
 
 운영 배포 시에는 하나의 `docker-compose.prod.yaml`에서 전체 서비스를 관리할 수 있다.
 
-서비스: `intranet-db`, `intranet-migrate`, `intranet-backend`, `intranet-frontend`, `nginx` (SNS는 배포하지 않음)
+서비스: `intranet-db`, `intranet-redis`, `intranet-migrate`, `intranet-backend`, `intranet-frontend`, `nginx` (SNS는 배포하지 않음)
+
+### Redis (`intranet-redis`, 2026-12-22 사용자 결정)
+
+- 쓰는 곳: 로그인·가입 요청 수 제한 카운터([features.md](features.md) 5.2). 원본 데이터는 두지 않는다(DB는 PostgreSQL 그대로).
+- 같은 EC2의 컨테이너라 추가 요금이 없다. 관리형(ElastiCache)은 서버 1대 규모에 비해 비용이 커서 쓰지 않는다.
+- 사라져도 되는 데이터만 있어 디스크 저장을 끄고 볼륨도 두지 않는다. 메모리 상한 64MB(컨테이너 128MB), 넘으면 오래 안 쓴 키부터 지운다.
+- 포트를 열지 않아 compose 네트워크 안에서만 접속한다. 접속 주소는 비밀값이 없어 compose의 `environment`(`REDIS_URL`)에 둔다.
+- 백엔드는 Redis가 healthy가 되기를 기다리지 않는다. Redis가 고장 나도 로그인과 나머지 기능은 동작해야 한다.
+- 클라이언트는 `redis`(node-redis). `ioredis`는 자체 README가 새 프로젝트에 node-redis를 권한다. 카운터 저장소는 30줄 남짓이라 외부 패키지 없이 직접 구현했다(장애 시 통과 처리도 필요).
 
 ### 이미지 빌드·배포 방식 (2026-11-24 결정, 11/25 빌드를 GitHub Actions로, 12/15 서버 반영까지 자동)
 

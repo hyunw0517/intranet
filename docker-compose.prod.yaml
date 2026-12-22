@@ -11,7 +11,7 @@ name: intranet
 # 컨테이너 로그(docker logs) 크기 제한. 기본값은 제한이 없어 몇 달 지나면 디스크를 채운다.
 # 서비스마다 10MB × 3개까지만 남기고 오래된 것부터 지운다.
 # 메모리 제한(mem_limit): 한 컨테이너가 메모리를 다 써서 다른 컨테이너까지 죽는 것을 막는다.
-# 서버 3.7GB(+ swap 2GB)에 합계 약 2.6GB. 값은 2026-12-11 docker stats 평소 사용량의 몇 배로 잡았다.
+# 서버 3.7GB(+ swap 2GB)에 합계 약 2.8GB. 값은 2026-12-11 docker stats 평소 사용량의 몇 배로 잡았다.
 
 x-logging: &default-logging
   driver: json-file
@@ -64,6 +64,21 @@ services:
     restart: "no" # 한 번 실행하고 끝나는 작업이라 다시 켜지 않는다
     logging: *default-logging
 
+  # ── Redis: 로그인·가입 요청 수 제한 카운터 ──
+  # 사라져도 되는 데이터만 두므로 디스크에 저장하지 않고 볼륨도 없다. 백엔드만 다시 배포하면 카운터가 유지된다.
+  # 포트를 열지 않아 같은 compose 네트워크에서만 접속할 수 있다(그래서 비밀번호도 없다).
+  intranet-redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 128m
+
   # ── 백엔드 (NestJS) ──
   intranet-backend:
     image: ghcr.io/hyunw0517/intranet-backend:v1.0.1
@@ -76,7 +91,10 @@ services:
       AWS_REGION: ap-northeast-2
       # 컨테이너 기본 시간대는 UTC. 개발 PC·e2e와 같은 KST로 맞춘다(@Cron은 이미 timeZone을 지정함)
       TZ: Asia/Seoul
+      REDIS_URL: redis://intranet-redis:6379
     depends_on:
+      intranet-redis:
+        condition: service_started # healthy를 기다리지 않는다. Redis가 고장 나도 백엔드는 켜져야 한다
       intranet-migrate:
         condition: service_completed_successfully # 마이그레이션이 실패하면 백엔드를 켜지 않는다
     healthcheck:

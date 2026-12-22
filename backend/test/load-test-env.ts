@@ -8,6 +8,9 @@ import { resolve } from 'node:path';
 export function loadTestEnv() {
     config({ path: resolve( __dirname, '../.env.test' ), override: true, quiet: true });
 
+    // 비워 두지 않으면 ConfigModule이 .env의 개발용 REDIS_URL을 넣어, 테스트끼리 요청 수를 함께 센다
+    process.env.REDIS_URL = '';
+
     const url = process.env.DATABASE_URL;
     const dbName = url ? new URL( url ).pathname.slice( 1 ) : '';
     if ( !dbName.endsWith( '_test' ) ) {

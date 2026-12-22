@@ -9,7 +9,7 @@ PR → CI(.github/workflows/ci.yml) → main merge → 태그 push
 
 ## 1. 검증하고 main에 합치기
 
-- PR을 만들거나 `main`에 push하면 CI가 자동으로 돈다: 백엔드 lint·typecheck·단위 테스트·e2e(PostgreSQL 18 서비스 컨테이너)·build, 프론트 lint·typecheck·build.
+- PR을 만들거나 `main`에 push하면 CI가 자동으로 돈다: 백엔드 lint·typecheck·단위 테스트·e2e(PostgreSQL 18·Redis 8 서비스 컨테이너)·build, 프론트 lint·typecheck·build.
 - CI가 통과하면 작업 브랜치를 `main`에 merge한다. PC에서 미리 돌려 보려면 CI와 같은 명령을 쓴다.
 
 ```powershell
@@ -271,7 +271,7 @@ crontab -e                                       # 아래 한 줄 추가 (매일
 ### 로그·메모리
 
 - 컨테이너 로그는 서비스마다 10MB × 3개까지만 남는다(compose `x-logging`).
-- 메모리 제한(`mem_limit`): DB·백엔드 1GB, 프론트 512MB, nginx 128MB. 넘으면 그 컨테이너만 종료되고 `restart: unless-stopped`로 다시 뜬다. `docker stats`의 LIMIT 열로 확인한다.
+- 메모리 제한(`mem_limit`): DB·백엔드 1GB, 프론트 512MB, nginx·Redis 128MB. 넘으면 그 컨테이너만 종료되고 `restart: unless-stopped`로 다시 뜬다. `docker stats`의 LIMIT 열로 확인한다.
 
 ### 다시 띄우기·재부팅
 
@@ -392,6 +392,7 @@ SSM Run Command와 OIDC는 추가 요금이 없다. 명령은 root로 도는 SSM
 | v1.1.1 | 칸반 가운데 [진행] 컬럼에 카드를 놓지 못하는 문제 수정. 마이그레이션·env 변경 없음 (2026-12-21) |
 | v1.1.2 | 게시글 화면 폭·상자 구분, 대댓글 화살표, 첨부 끌어다 놓기, 시설 관리의 분류 목록이 시설 패널을 덮는 문제 수정. 마이그레이션·env 변경 없음 (2026-12-21) |
 | v1.1.3 | 헤더 메뉴 검색(Ctrl K)으로 게시글 검색 대체. 마이그레이션·env 변경 없음 (2026-12-21) |
+| (다음 버전, 배포 예정) | Redis 컨테이너(`intranet-redis`) 추가. env 변경 없음. **태그를 달기 전에 서버에서 `scripts/deploy.sh`를 다시 받는다**(대기가 실패해도 nginx reload를 하도록 바뀜, 6장 "설정 파일 다시 받기") |
 
 ---
 

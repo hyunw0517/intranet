@@ -41,6 +41,16 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # 요청 수 제한 카운터 e2e(redis-throttle). 운영과 같은 버전
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     steps:
       - uses: actions/checkout@v7
@@ -64,6 +74,8 @@ jobs:
           cp .env.test.example .env.test
           sed -i 's#^DATABASE_URL=.*#DATABASE_URL="postgresql://intranet_test_user:ci-only-password@localhost:5432/intranet_test?schema=public"#' .env.test
       - run: npm run test:e2e
+        env:
+          REDIS_TEST_URL: redis://localhost:6379
 
       - run: npm run build
 

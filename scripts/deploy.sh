@@ -65,13 +65,20 @@ grep -n "image: ghcr" "$DIR/docker-compose.prod.yaml"
 "${COMPOSE[@]}" pull
 # 서비스 이름을 적으면 의존하는 db·migrate도 함께 올라간다. 끝나고 바로 멈추는 migrate는 목록에서 빼야
 # --wait이 "실행 중이 아님"으로 실패하지 않는다(데모 초기화 스크립트와 같은 방식)
-"${COMPOSE[@]}" up -d --wait --wait-timeout 180 intranet-backend intranet-frontend nginx
+# --wait은 의존 서비스(redis)까지 기다린다. redis만 고장 나도 실패하므로, 여기서 끝내지 않고 nginx reload까지 한 뒤 실패로 끝낸다
+UP_OK=1
+"${COMPOSE[@]}" up -d --wait --wait-timeout 180 intranet-backend intranet-frontend nginx || UP_OK=0
 
 # 3) 새로 만들어진 컨테이너의 주소를 nginx가 다시 찾게 한다(빼면 502가 날 수 있다)
 "${COMPOSE[@]}" exec -T nginx nginx -t
 "${COMPOSE[@]}" exec -T nginx nginx -s reload
 
 "${COMPOSE[@]}" ps
+
+if [ "$UP_OK" -eq 0 ]; then
+    log "배포 실패: 정상이 아닌 컨테이너가 있음(위 목록 확인). nginx reload는 했고, 되돌릴 때를 위해 옛 이미지는 지우지 않음"
+    exit 1
+fi
 
 # 4) 어느 컨테이너도 쓰지 않는 옛 이미지를 지운다(디스크 30GB). 볼륨(DB 데이터)은 건드리지 않는다.
 #    옛 버전으로 되돌릴 때는 GHCR에서 다시 받는다. 정리에 실패해도 배포는 성공이다

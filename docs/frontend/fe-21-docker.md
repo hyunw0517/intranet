@@ -49,7 +49,9 @@ docker run --rm --platform linux/arm64 ghcr.io/hyunw0517/intranet-frontend:local
 | `API_SERVER_URL`은 넣지 않음 | `rewrites()`(`/api/*` → 백엔드)는 빌드 때 고정되지만 운영에서는 Nginx가 `/api`를 백엔드로 바로 보내 Next까지 오지 않는다. 빌드 결과에는 기본값(`http://localhost:3100`)이 들어가고 운영에서는 쓰이지 않는다 |
 | `NEXT_TELEMETRY_DISABLED=1` | 빌드·실행 때 Next 사용 통계를 보내지 않는다 |
 
-주의: 나중에 Server Component에서 백엔드를 직접 호출하거나 `NEXT_PUBLIC_*` 값을 쓰게 되면 인스턴스별 값이 생긴다. `NEXT_PUBLIC_*`은 빌드 때 고정되므로 그때는 이미지를 인스턴스별로 빌드해야 한다.
+인스턴스별 값은 `DEMO_MODE` 하나다(로그인 화면 체험계정, [fe-24-demo-login.md](fe-24-demo-login.md)). 요청 때 읽는 서버 전용 값이라 이미지는 그대로 두고 compose `environment`에서 켠다.
+
+주의: 나중에 Server Component에서 백엔드를 직접 호출하거나 `NEXT_PUBLIC_*` 값을 쓰게 되면 인스턴스별 값이 더 생긴다. `NEXT_PUBLIC_*`은 빌드 때 고정되므로 그때는 이미지를 인스턴스별로 빌드해야 한다.
 
 ## 6. 로컬에서 확인하기
 

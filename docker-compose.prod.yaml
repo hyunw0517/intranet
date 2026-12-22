@@ -92,12 +92,13 @@ services:
     # 포트를 외부에 열지 않는다. 같은 compose 네트워크의 nginx가 intranet-backend:3100으로 접속한다
 
   # ── 프론트엔드 (Next.js standalone) ──
-  # 인스턴스별 값이 없어 env 파일이 없다(PORT·HOSTNAME은 이미지에 있음, docs/frontend/fe-21-docker.md)
+  # 비밀 값이 없어 env 파일이 없다(PORT·HOSTNAME은 이미지에 있음, 인스턴스별 값은 아래 DEMO_MODE뿐, docs/frontend/fe-21-docker.md)
   intranet-frontend:
     image: ghcr.io/hyunw0517/intranet-frontend:v1.0.1
     init: true
     environment:
       TZ: Asia/Seoul
+      DEMO_MODE: "true" # 로그인 화면에 체험계정 버튼(공개 데모 사이트). 실제 운영이면 빼거나 false
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s

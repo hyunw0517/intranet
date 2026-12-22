@@ -12,6 +12,8 @@ import { Label } from "@/components/ui/label";
 import { getErrorMessage } from "@/lib/error-message";
 import { useAuth } from "@/providers/auth-provider";
 import { ApiError } from "@/services/api-client";
+import type { DemoAccount } from "../demo-accounts";
+import { DemoAccountList } from "./demo-account-list";
 import { FindAccountDialog } from "./find-account-dialog";
 
 interface FieldErrors {
@@ -19,8 +21,14 @@ interface FieldErrors {
   password?: string;
 }
 
+interface Credentials {
+  empNo: string;
+  password: string;
+}
+
 // 로그인 성공 후 이동은 GuestOnlyGate가 처리한다. (status가 authenticated로 바뀌면 ?next= 경로로 이동)
-export function LoginForm() {
+// demoAccounts는 데모 배포(DEMO_MODE)에서만 넘어온다.
+export function LoginForm({ demoAccounts }: { demoAccounts?: DemoAccount[] }) {
   const { login } = useAuth();
   const [empNo, setEmpNo] = useState("");
   const [password, setPassword] = useState("");
@@ -28,8 +36,16 @@ export function LoginForm() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const mutation = useMutation({
-    mutationFn: () => login(empNo.trim(), password, rememberMe),
+    mutationFn: (c: Credentials) => login(c.empNo.trim(), c.password, rememberMe),
   });
+
+  // 입력란도 채워 어떤 계정으로 들어가는지 보이게 한다
+  const loginAsDemo = (account: DemoAccount) => {
+    setEmpNo(account.empNo);
+    setPassword(account.password);
+    setFieldErrors({});
+    mutation.mutate({ empNo: account.empNo, password: account.password });
+  };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -39,7 +55,7 @@ export function LoginForm() {
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
-    mutation.mutate();
+    mutation.mutate({ empNo, password });
   };
 
   // 401은 원인(없는 사번 / 틀린 비밀번호)을 구분하지 않는다. 구분하면 등록된 사번을 알아내는 데 쓰일 수 있다.
@@ -101,6 +117,10 @@ export function LoginForm() {
           {mutation.isPending && <Loader2 className="animate-spin" aria-hidden />}
           로그인
         </Button>
+
+        {demoAccounts && (
+          <DemoAccountList accounts={demoAccounts} onSelect={loginAsDemo} disabled={mutation.isPending} />
+        )}
       </form>
 
       <div className="flex items-center justify-between gap-2 border-t pt-4">

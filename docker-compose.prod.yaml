@@ -98,6 +98,7 @@ services:
     init: true
     environment:
       TZ: Asia/Seoul
+      DEMO_MODE: "true" # 로그인 화면에 체험계정 버튼(공개 데모 사이트). 실제 운영이면 빼거나 false
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s

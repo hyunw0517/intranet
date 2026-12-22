@@ -5,6 +5,7 @@ import { fetchAuditLogs, type AuditLogQuery } from "@/services/api/audit-logs";
 import { fetchEvents, fetchRecentNotices, type CalendarRange } from "@/services/api/calendar";
 import { fetchAdminReservations, fetchMyReservations } from "@/services/api/reservations";
 import { fetchUserStats } from "@/services/api/users";
+import { fetchActivePopups } from "@/services/api/popups";
 
 // 대시보드 카드는 카드마다 따로 조회한다. 카드 하나가 실패해도 나머지는 그대로 보인다.
 export const dashboardKeys = {
@@ -15,6 +16,7 @@ export const dashboardKeys = {
   adminReservations: (range: CalendarRange) => [...dashboardKeys.all, "admin-reservations", range] as const,
   userStats: () => [...dashboardKeys.all, "user-stats"] as const,
   auditLogs: (query: AuditLogQuery) => [...dashboardKeys.all, "audit-logs", query] as const,
+  popups: () => [...dashboardKeys.all, "popups"] as const,
 };
 
 // 그날(KST) 00:00 ~ 다음 날 00:00
@@ -61,6 +63,11 @@ export function daysBetween(from: string, to: string): number {
 // from(KST 00:00)부터 days일
 export function daysRange(from: string, days: number): CalendarRange {
   return { start: dayRange(from).start, end: dayRange(addDays(from, days - 1)).end };
+}
+
+// 지금 노출 중인 내 팝업 (창 포커스로 다시 받으면 보던 화면 위에 갑자기 뜨므로 끈다)
+export function useActivePopups() {
+  return useQuery({ queryKey: dashboardKeys.popups(), queryFn: fetchActivePopups, staleTime: 5 * 60 * 1000, refetchOnWindowFocus: false });
 }
 
 export function useRecentNotices() {

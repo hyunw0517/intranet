@@ -70,3 +70,21 @@ export function toTreeList<T extends TreeItem>(
 
     return result;
 }
+
+//* 자기부터 최상위까지의 id (부서의 "하위 부서 포함" 판단: 내 소속의 상위 중 하나가 대상이면 포함)
+// parentOf: id → 상위 id (전체 트리를 한 번 읽어 만든다)
+export function getSelfAndAncestorIds(
+    id: number,
+    parentOf: Map<number, number | null>,
+): number[] {
+    const ids: number[] = [];
+    let current: number | null | undefined = id;
+
+    // 순환은 수정할 때 막지만, 혹시 생겨도 무한 반복하지 않게 방문한 id에서 멈춘다
+    while( current !== null && current !== undefined && !ids.includes( current ) ){
+        ids.push( current );
+        current = parentOf.get( current );
+    }
+
+    return ids;
+}

@@ -9,6 +9,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   LayoutList,
+  Megaphone,
   Network,
   Plane,
   ScrollText,
@@ -64,6 +65,7 @@ export const adminNav: NavGroup[] = [
       { title: "회원 관리", href: "/admin/users", icon: Users, permission: "USERS", badge: "users-pending" },
       { title: "조직 관리", href: "/admin/organization", icon: Network, permission: "ORGANIZATION" },
       { title: "게시판 관리", href: "/admin/boards", icon: LayoutList, permission: "BOARDS" },
+      { title: "팝업 관리", href: "/admin/popups", icon: Megaphone, permission: "POPUPS" },
       { title: "결재라인 권한 관리", href: "/admin/approval-managers", icon: UserCog, addon: "approvals", permission: "APPROVAL_LINES" },
       { title: "연차 관리", href: "/admin/leaves", icon: CalendarCheck, addon: "leaves", permission: "LEAVES" },
       { title: "프로젝트 관리", href: "/admin/projects", icon: FolderCog, addon: "projects", permission: "PROJECTS" }, // 삭제된 프로젝트 복구

@@ -1,7 +1,7 @@
 # Intranet Portfolio Project Context
 
 > 상위 설계 문서 (Source of Truth) · Claude Code, Codex 등 모든 코딩 에이전트가 공통으로 읽는다.
-> 버전: v1.109 · 최종 갱신: 2026-12-22
+> 버전: v1.110 · 최종 갱신: 2026-12-22
 > 기능·구조가 바뀌면 이 문서(또는 해당 `docs/design/` 문서)를 먼저 갱신하고 [docs/design/changelog.md](docs/design/changelog.md)에 기록한다.
 > **이 파일은 30KB 이하로 유지한다**(Codex 기본 읽기 한도 32KiB). 기능 상세는 [docs/design/features.md](docs/design/features.md)에 쓰고 여기에는 요약만 둔다. [R-DOC-01]
 > 규칙 앞의 `[R-XXX-00]` 태그는 규칙 대장 [harness/rules.json](harness/rules.json)과 짝이다. 무엇이 강제하는지는 [docs/harness.md](docs/harness.md). [R-DOC-03]
@@ -174,6 +174,7 @@ intranet_user
 - 핵심(`common`) 모듈이며 애드온을 모른다. 애드온이 직접 호출한다.
 - 감사 로그 조회는 `common/audit-logs`(`AUDIT` 기능), 꺼진 애드온의 로그는 조회에서 뺀다. 대시보드는 카드별로 각 API를 호출한다([fe-17-dashboard.md](docs/frontend/fe-17-dashboard.md)).
 - 호출 방식: 감사 로그는 서비스 생성자에서 `auditService.target(대상)`으로 만든 헬퍼(`created/updated/deleted/log/logBatch`)를 같은 `tx`로 호출, 알림 규칙(받는 사람·문구·link)은 모듈별 `*-notifier.ts`에 두고 서비스는 **트랜잭션 커밋 후** 한 줄 호출(실패해도 업무 성공, `bestEffort`). 상세는 [docs/backend/audit-notifications.md](docs/backend/audit-notifications.md) 7장.
+- 팝업(features.md 9.1): 게시글과 별도인 `Popup`(`common`, 관리자 기능 `POPUPS`). 기간(`시작 <= 지금 < 종료`)·대상 부서(하위 부서 포함, 없으면 전체)로 직원 대시보드에만 띄우고, "오늘 하루 보지 않기"는 브라우저 `localStorage`.
 
 ---
 

@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { getSelfAndAncestorIds } from "src/common/util/tree.util";
 import { AdminPermission, AuditTargetType, BoardType, Prisma, UserRole, Users, UserStatus } from "src/generated/prisma/client";
 import { hasAdminPermission } from "src/auth/util/admin-permission.util";
 import { PrismaService } from "src/prisma/prisma.service";
@@ -478,7 +479,7 @@ export class BoardAuthService {
     ): UserAccessInfo {
         const memberships: UserMembership[] = user.departments.map( ( m ) => ({
             departmentId: m.departmentId,
-            departmentWithAncestorIds: this.getSelfAndAncestorIds( m.departmentId, parentOf ),
+            departmentWithAncestorIds: getSelfAndAncestorIds( m.departmentId, parentOf ),
             jobTitleId: m.jobTitleId,
         }));
 
@@ -535,22 +536,5 @@ export class BoardAuthService {
         return users
             .filter( ( u ) => hasAdminPermission( u, AdminPermission.BOARDS ) || evaluateBoardPermission( boardRules, this.toUserAccessInfo( u, parentOf ) ).read )
             .map( ( u ) => u.id );
-    }
-
-    //* 자기 부서부터 최상위 부서까지의 id
-    private getSelfAndAncestorIds(
-        departmentId: number,
-        parentOf: Map<number, number | null>,
-    ){
-        const ids: number[] = [];
-        let current: number | null | undefined = departmentId;
-
-        // 부서 순환은 수정할 때 막지만, 혹시 생겨도 무한 반복하지 않게 방문한 부서에서 멈춘다
-        while( current !== null && current !== undefined && !ids.includes( current ) ){
-            ids.push( current );
-            current = parentOf.get( current );
-        }
-
-        return ids;
     }
 }

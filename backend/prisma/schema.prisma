@@ -33,6 +33,7 @@ enum AdminPermission {
   USERS // 회원 관리 (가입 승인, 회원 정보·소속·상태, 비밀번호 초기화, 잠금 해제)
   ORGANIZATION // 조직 관리 (부서·직급·직책)
   BOARDS // 게시판 관리 (게시판·게시판 권한, 규칙 없는 게시판 열람)
+  POPUPS // 팝업 관리 (대시보드 팝업)
   FACILITIES // 시설 관리 (분류·시설·사용 불가 기간)
   RESERVATIONS // 예약 관리 (전체 예약 조회, 남의 예약·지난 예약 수정·삭제)
   APPROVAL_LINES // 결재라인 관리자 (결재라인 관리자 지정, 모든 결재 문서 열람·결재자 교체)
@@ -78,6 +79,7 @@ enum FileTargetType {
   CHAT_MESSAGE // 채팅 첨부파일
   PROJECT_SALE // 매출 청구 건의 세금계산서 (외부 발행 파일 첨부, 과제 관리)
   PROJECT_EXPENSE // 예산 지출 증빙 (영수증·세금계산서, 과제 관리)
+  POPUP_IMAGE // 팝업 본문 이미지 (에디터 삽입)
 }
 
 //? 알림 대상 구분 -> 모델: Notification (받는 사람이 확인할 대상)
@@ -146,6 +148,7 @@ enum AuditTargetType {
   PROJECT_BUDGET_CATEGORY // 비용 항목 (전사 공통)
   PROJECT_BUDGET // 프로젝트 항목별 예산 (targetId = 프로젝트 id, 저장 한 번에 1행)
   PROJECT_EXPENSE // 예산 지출
+  POPUP // 팝업
 }
 
 //? 감사 로그 이벤트 구분 -> 모델: Audit (작업자가 무엇을 했는지)
@@ -429,6 +432,7 @@ model Department {
   boardAuths            BoardAuth[] // 게시판 권한 목록
   approvalLineTemplates ApprovalLineTemplate[] // 부서 결재라인
   approvalLineManagers  ApprovalLineManager[] // 이 부서를 관리 범위로 둔 결재라인 관리자 규칙
+  popupTargets          PopupDepartment[] // 이 부서를 노출 대상으로 둔 팝업
 
   createdAt DateTime  @default(now()) @map("created_at")
   createdId Int       @map("created_id")
@@ -587,6 +591,45 @@ model Audit {
   @@index([createdId, createdAt(sort: Desc)])
   @@index([targetType, targetId, createdAt(sort: Desc)])
   @@map("audit_model")
+}
+
+//* 대시보드 팝업 -> 모듈: 공용 (docs/design/features.md "팝업")
+// 노출 조건: startAt <= 지금 < endAt + 대상 부서(없으면 전체, 상위 부서를 고르면 하위 부서 포함)
+// 따로 켜고 끄는 값은 없다. 내리려면 종료 일시를 앞당기거나 삭제한다.
+model Popup {
+  id      Int      @id @default(autoincrement())
+  title   String // 제목
+  content String // 본문 HTML (서버가 정제해서 저장, 본문 이미지는 Files.targetType = POPUP_IMAGE)
+  link    String? // 자세히 보기 주소 (사이트 안 주소만, 예: /boards/3/posts/120)
+  startAt DateTime @map("start_at") // 노출 시작 (포함)
+  endAt   DateTime @map("end_at") // 노출 종료 (제외)
+
+  departments PopupDepartment[] // 노출 대상 부서 (비어 있으면 전체)
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  createdId Int       @map("created_id")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  updatedId Int       @map("updated_id")
+  deleted   Boolean   @default(false)
+  deletedAt DateTime? @map("deleted_at")
+  deletedId Int?      @map("deleted_id")
+
+  @@index([deleted, startAt, endAt])
+  @@map("popup_model")
+}
+
+//* 팝업 노출 대상 부서 (N:M 중간 테이블) -> 모듈: 공용
+// 고른 부서만 저장하고, 하위 부서 포함은 조회할 때 회원 소속의 상위 부서까지 비교해서 판단한다.
+model PopupDepartment {
+  popupId      Int @map("popup_id") // 팝업 id
+  departmentId Int @map("department_id") // 부서 id
+
+  popup      Popup      @relation(fields: [popupId], references: [id])
+  department Department @relation(fields: [departmentId], references: [id])
+
+  @@id([popupId, departmentId])
+  @@index([departmentId]) // 복합 PK는 popupId가 앞이라 departmentId 단독 조회용 인덱스 별도 필요
+  @@map("popup_department_model")
 }
 
 //* 게시판 -> 모듈: Boards

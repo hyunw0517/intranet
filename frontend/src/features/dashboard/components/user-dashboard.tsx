@@ -3,6 +3,7 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEnabledAddons } from "@/features/addon/hooks/use-addons";
 import { DashboardGreeting } from "./dashboard-greeting";
+import { DashboardPopups } from "./dashboard-popups";
 import { MyTasksCard } from "./my-tasks-card";
 import { RecentNoticesCard } from "./recent-notices-card";
 import { SummaryCards } from "./summary-cards";
@@ -24,6 +25,7 @@ export function UserDashboard() {
 
   return (
     <div className="grid gap-6" data-page-canvas>
+      <DashboardPopups />
       <DashboardGreeting approvals={approvals} leaves={leaves} projects={projects} />
       <SummaryCards approvals={approvals} leaves={leaves} />
       {/* 왼쪽 넓게(내 할 일), 오른쪽 좁게(일정·공지). 과제 관리가 꺼지면 왼쪽에 일정이 온다. */}

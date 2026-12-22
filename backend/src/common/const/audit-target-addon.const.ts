@@ -35,4 +35,5 @@ export const AUDIT_TARGET_ADDON: Record<AuditTargetType, AddonName | null> = {
     PROJECT_BUDGET_CATEGORY: 'projects',
     PROJECT_BUDGET: 'projects',
     PROJECT_EXPENSE: 'projects',
+    POPUP: null,
 };

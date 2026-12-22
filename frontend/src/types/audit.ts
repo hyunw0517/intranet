@@ -52,6 +52,7 @@ export const AUDIT_TARGETS = {
   PROJECT_BUDGET_CATEGORY: { label: "비용 항목", addon: "projects" },
   PROJECT_BUDGET: { label: "예산", addon: "projects" },
   PROJECT_EXPENSE: { label: "지출", addon: "projects" },
+  POPUP: { label: "팝업" },
 } as const satisfies Record<string, { label: string; addon?: AddonName }>;
 export type AuditTargetType = keyof typeof AUDIT_TARGETS;
 export const AUDIT_TARGET_TYPES = Object.keys(AUDIT_TARGETS) as AuditTargetType[];

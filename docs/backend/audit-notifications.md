@@ -149,6 +149,7 @@ API (모두 `@Roles(USER)`, 본인 알림만 - 다른 사람 알림 id는 404):
 | 조직 (`departments`·`positions`·`job-titles`·`organization.service`) | 생성·수정·삭제, 순서 변경(일괄 1행, `orderBefore`·`orderAfter`), 직급 지정, 소속 추가·수정·삭제·대표 변경 | 같은 트랜잭션 |
 | 게시판 (`boards`·`board-auth`·`posts`·`comments.service`) | 게시판·권한 규칙·게시글·댓글 생성·수정·삭제, 게시판 순서, 게시글 고정 | 같은 트랜잭션 |
 | 파일 (`files.service`) | 업로드 `CREATE` (연결·해제는 게시글 로그의 `imageIds`·`attachmentIds`) | 같은 트랜잭션 |
+| 팝업 (`popups.service`) | 생성·수정(바뀐 필드 + `contentChanged`·`imageIds`)·삭제. 알림은 보내지 않는다 | 같은 트랜잭션 |
 
 기록하지 않는 것 (의도):
 

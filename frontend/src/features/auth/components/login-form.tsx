@@ -29,7 +29,7 @@ interface Credentials {
 // 로그인 성공 후 이동은 GuestOnlyGate가 처리한다. (status가 authenticated로 바뀌면 ?next= 경로로 이동)
 // demoAccounts는 데모 배포(DEMO_MODE)에서만 넘어온다.
 export function LoginForm({ demoAccounts }: { demoAccounts?: DemoAccount[] }) {
-  const { login } = useAuth();
+  const { login, sessionExpired } = useAuth();
   const [empNo, setEmpNo] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false); // 기본 해제: 체크하지 않으면 브라우저를 닫을 때 로그아웃
@@ -74,7 +74,7 @@ export function LoginForm({ demoAccounts }: { demoAccounts?: DemoAccount[] }) {
       </div>
 
       <form onSubmit={handleSubmit} className="grid gap-4" noValidate>
-        <FormError message={serverError} />
+        <FormError message={serverError ?? (sessionExpired ? "로그인이 만료되었습니다. 다시 로그인해 주세요." : null)} />
 
         <FormField id="empNo" label="사번" error={fieldErrors.empNo}>
           <Input

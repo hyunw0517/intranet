@@ -2,7 +2,6 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
 import * as authApi from "@/services/api/auth";
 import type { ChangePasswordInput, RegisterInput } from "@/services/api/auth";
 import { fetchMe } from "@/services/api/users";
@@ -15,8 +14,28 @@ import {
 
 export type AuthStatus = "loading" | "authenticated" | "unauthenticated";
 
+// 이 탭에서 로그인한 적이 있다는 표시. 새로고침하면 메모리가 비어, 이것으로 로그인이 끊긴 사람과 처음 온 사람을 구분한다.
+const SIGNED_IN_KEY = "signed-in";
+
+// 저장소를 막아 둔 브라우저에서는 예외가 난다. 안내 문구만 빠지면 되므로 무시한다.
+function markSignedIn(signedIn: boolean) {
+  try {
+    if (signedIn) sessionStorage.setItem(SIGNED_IN_KEY, "1");
+    else sessionStorage.removeItem(SIGNED_IN_KEY);
+  } catch {}
+}
+
+function wasSignedIn() {
+  try {
+    return sessionStorage.getItem(SIGNED_IN_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 interface AuthContextValue {
   status: AuthStatus;
+  sessionExpired: boolean; // 직접 로그아웃하지 않았는데 로그인이 끊김 (로그인 화면 안내용)
   user: CurrentUser | null;
   login: (empNo: string, password: string, rememberMe: boolean) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
@@ -34,6 +53,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [user, setUserState] = useState<CurrentUser | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
 
   const clearSession = useCallback(() => {
     setAccessToken(null);
@@ -47,6 +67,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const me = await fetchMe();
     setUserState(me);
     setStatus("authenticated");
+    setSessionExpired(false);
+    markSignedIn(true);
   }, []);
 
   // 앱 시작 시 1회: 새로고침하면 메모리의 access token이 사라지므로 쿠키로 재발급한다.
@@ -57,6 +79,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const token = await refreshAccessToken();
       if (cancelled) return;
       if (!token) {
+        setSessionExpired(wasSignedIn());
         setStatus("unauthenticated");
         return;
       }
@@ -75,8 +98,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // 사용 중에 재발급까지 실패하면(refresh 만료, 퇴사 처리 등) 로그아웃 상태로 전환
   useEffect(() => {
     setSessionExpiredHandler(() => {
+      setSessionExpired(wasSignedIn()); // 로그아웃 중에 겹친 요청의 401이면 false
       clearSession();
-      toast.error("로그인이 만료되었습니다. 다시 로그인해 주세요.");
     });
     return () => setSessionExpiredHandler(null);
   }, [clearSession]);
@@ -107,6 +130,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    markSignedIn(false);
     try {
       await authApi.logout();
     } finally {
@@ -116,8 +140,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [clearSession]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, user, login, register, logout, changePassword, setUser: setUserState }),
-    [status, user, login, register, logout, changePassword],
+    () => ({ status, sessionExpired, user, login, register, logout, changePassword, setUser: setUserState }),
+    [status, sessionExpired, user, login, register, logout, changePassword],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
